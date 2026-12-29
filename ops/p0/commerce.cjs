@@ -26,7 +26,7 @@ function localMarket(){
    marketRows.push({report,site:p.country||site,id:p.id,source:p.sourceUrl||p.fastmoss||p.tiktok||'报告'+report,
    model:isLadder?p.structure:report===1?pick(t.fit):p.modelName,
    size:isLadder?(p.heightMin>0&&p.heightMin===p.heightMax?p.heightMin+'m':null):report===1?pick(t.size):!p.hasMultiplePrimarySpecs&&p.primarySpecValue!=null?String(p.primarySpecValue):null,
-   material:p.material||pick(t.material),kit:p.kit||p.attributes?.kit,
+   material:p.material||pick(t.material),kit:p.kit||p.attributes?.kit||unique(t.accessories||t['配件']||t.dimension_4||[]).sort().join(' + '),
    sales7:p.sales7,sales28:p.sales28,totalSales:p.totalSales,salesMonth:p.salesMonth})
   }
   for(const p of Object.values(d.financeV318?.products||{})) if(clean(p.sku))skuCatalog.push({report,site,sku:p.sku,name:p.name,spec:p.spec,material:p.material})
@@ -45,7 +45,7 @@ const windows={1:'BR',3:'BR',22:'BR',23:'MX',24:'US'}
 const dimensions=['model','size','material','kit']
 function normalize(x){
  const s=clean(x).normalize('NFKC').toLowerCase().replace(/\s+/g,' ')
- return /未知|待核|未明确|未说明|多规格|^(-|n\/a|unknown|其他)$/.test(s)?'':s
+ return /未知|待核|待复核|冲突|待分|未明确|未说明|多规格|^(-|n\/a|unknown|其他)$/.test(s)?'':s
 }
 function market(rows,full,versions=[]){
  const map=new Map,groups=new Map,issues=[],missing=[],partial=[]
@@ -152,7 +152,7 @@ function skuCheck(products,mappings,catalog){
  for(const m of mappings){
  const product=clean(m.product),sku=clean(m.sku),site=clean(m.site).toUpperCase(),item=clean(m.item),variant=clean(m.variant)
  const p=master.get(product),key=JSON.stringify([site,item])
- if(!p||!sku||!item||!/^[A-Z]{2}$/.test(site)||(m.variant!=null&&!variant)||[p?.sku,p?.site,p?.item,p?.variant].some((x,i)=>x!=null&&x!==''&&x!==[sku,site,item,variant][i])){
+ if(!p||!sku||!item||!/^[A-Z]{2}$/.test(site)||(m.variant!=null&&typeof m.variant!=='string')||[p?.sku,p?.site,p?.item,p?.variant].some((x,i)=>x!=null&&x!==''&&x!==[sku,site,item,variant][i])){
  issues.push((product||'缺主档 ID')+' 映射字段无效或与主档冲突');conflicts++;continue
  }
  const group=bindings.get(key)||[]
