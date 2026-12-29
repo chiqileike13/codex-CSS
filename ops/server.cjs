@@ -20,9 +20,7 @@ function market() {
     title,
     file: 'source/' + id + '.html',
   }))
-  const reports = entries.concat(
-    load('reports.json').filter((x) => x.id !== 30),
-  )
+  const reports = entries.concat(load('reports.json').filter((x) => x.id !== 30))
   const summaries = [],
     rows = [],
     trends = {}
@@ -38,9 +36,7 @@ function market() {
       continue
     const site =
       country ||
-      { 巴西: 'BR', 美国: 'US', 墨西哥: 'MX', 英国: 'UK' }[
-        group.split(' · ').at(-1)
-      ] ||
+      { 巴西: 'BR', 美国: 'US', 墨西哥: 'MX', 英国: 'UK' }[group.split(' · ').at(-1)] ||
       ''
     const report = { id, title, group, site }
     const jf = file.replace(/html$/, 'json'),
@@ -58,11 +54,7 @@ function market() {
       const key = [file, stat.mtimeMs, stat.size, meta?.jsonSha256].join(':')
       if (cache.get(id)?.key !== key) {
         const raw = fs.readFileSync(path.join(root, jf))
-        if (
-          meta &&
-          crypto.createHash('sha256').update(raw).digest('hex') !==
-            meta.jsonSha256
-        )
+        if (meta && crypto.createHash('sha256').update(raw).digest('hex') !== meta.jsonSha256)
           throw Error('市场文件待校验')
         const j = JSON.parse(raw),
           months = {},
@@ -95,9 +87,7 @@ function market() {
     pages.set(id, {
       file,
       hash: report.version
-        ? load(path.join(dir, 'manifest.json')).sites[
-            [1, 3].includes(id) ? id : site
-          ].htmlSha256
+        ? load(path.join(dir, 'manifest.json')).sites[[1, 3].includes(id) ? id : site].htmlSha256
         : null,
     })
   }
@@ -114,21 +104,10 @@ async function local(port, route) {
 async function library() {
   const { base, state } = await local(17369, '/data')
   const groups = {}
-  for (const k of [
-    'products',
-    'points',
-    'refs',
-    'assets',
-    'shots',
-    'films',
-    'versions',
-    'tests',
-  ]) {
+  for (const k of ['products', 'points', 'refs', 'assets', 'shots', 'films', 'versions', 'tests']) {
     groups[k] = Object.values(base[k] || state[k] || {}).map((r) => {
       const entry = typeof r.entry === 'object' ? r.entry : r
-      const patch = state.notes?.find(
-        (n) => n.tab === k && n.id === r.id,
-      )?.entry
+      const patch = state.notes?.find((n) => n.tab === k && n.id === r.id)?.entry
       const x = { ...entry, ...(typeof patch === 'object' ? patch : {}) }
       return {
         id: str(x.id),
@@ -137,12 +116,7 @@ async function library() {
         sku: str(x.sku),
         poster: str(x.poster),
         file: str(x.file),
-        note:
-          str(x.note) ||
-          str(x.evidence) ||
-          str(x.usage) ||
-          str(x.action) ||
-          str(x.role),
+        note: str(x.note) || str(x.evidence) || str(x.usage) || str(x.action) || str(x.role),
         sec: num(x.sec),
       }
     })
@@ -172,26 +146,28 @@ async function creators() {
 }
 let latestCheck
 async function p0(force) {
-  if (!force && latestCheck && Date.now() - latestCheck.time < 90000)
-    return latestCheck.data
+  if (!force && latestCheck && Date.now() - latestCheck.time < 90000) return latestCheck.data
   const exec = require('node:util').promisify(require('node:child_process').execFile)
-  const {stdout} = await exec(process.execPath, ['--no-warnings',path.join(__dirname,'p0','run.cjs'),'--full'],{
-    encoding:'utf8',cwd:__dirname,windowsHide:true,maxBuffer:64*1024*1024,timeout:90000
-  })
-  const data=JSON.parse(stdout)
-  latestCheck={data,time:Date.now()}
+  const { stdout } = await exec(
+    process.execPath,
+    ['--no-warnings', path.join(__dirname, 'p0', 'run.cjs'), '--full'],
+    {
+      encoding: 'utf8',
+      cwd: __dirname,
+      windowsHide: true,
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 90000,
+    },
+  )
+  const data = JSON.parse(stdout)
+  latestCheck = { data, time: Date.now() }
   return data
 }
 const loaders = { market, library, creators, p0 },
   waiting = {}
 let previous
 function getData(k, force) {
-  if (
-    k === 'creators' &&
-    !force &&
-    previous &&
-    Date.now() - previous.readAt < 300000
-  )
+  if (k === 'creators' && !force && previous && Date.now() - previous.readAt < 300000)
     return previous
   return (waiting[k] ??= Promise.resolve()
     .then(() => loaders[k](force))
@@ -230,8 +206,7 @@ function makeServer(report) {
       if (
         req.headers.host !== host + ':' + p ||
         req.method !== 'GET' ||
-        (req.headers.origin &&
-          req.headers.origin !== 'http://' + host + ':' + p)
+        (req.headers.origin && req.headers.origin !== 'http://' + host + ':' + p)
       )
         return send(403, '{}')
       const u = req.url.split('?')[0]
@@ -250,10 +225,7 @@ function makeServer(report) {
           const item = pages.get(+m[1])
           if (!item) return send(404, '{}')
           const buf = fs.readFileSync(path.join(root, item.file))
-          if (
-            item.hash &&
-            crypto.createHash('sha256').update(buf).digest('hex') !== item.hash
-          )
+          if (item.hash && crypto.createHash('sha256').update(buf).digest('hex') !== item.hash)
             return send(409, '报告版本有变化，请刷新经营台。', 'text/plain')
           return send(200, buf, 'text/html')
         }
@@ -263,18 +235,11 @@ function makeServer(report) {
           return send(
             200,
             fs.readFileSync(path.join(__dirname, files[u])),
-            u.endsWith('js')
-              ? 'text/javascript'
-              : u.endsWith('css')
-                ? 'text/css'
-                : 'text/html',
+            u.endsWith('js') ? 'text/javascript' : u.endsWith('css') ? 'text/css' : 'text/html',
           )
         const k = u.slice(5)
         if (u.startsWith('/api/') && Object.hasOwn(loaders, k)) {
-          return send(
-            200,
-            JSON.stringify(await getData(k, req.url.endsWith('?refresh=1'))),
-          )
+          return send(200, JSON.stringify(await getData(k, req.url.endsWith('?refresh=1'))))
         }
       } catch {
         return send(503, '{"error":"source unavailable"}')

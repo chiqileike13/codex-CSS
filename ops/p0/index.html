@@ -1,18 +1,61 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>P0 核查 · TK 经营台</title>
-<link rel="stylesheet" href="/p0.css"><script defer src="/p0-finance.js"></script><script defer src="/p0.js"></script></head>
-<body>
-<header><div class="wrap head"><a href="/" aria-label="返回经营台"><svg width="31" height="31" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#007f72"/><path d="M9 29V18l6-4v15zm9 0V13l6-4v20zm9 0V18l5-3v14z" fill="#fff"/><path d="M9 29l23-14v5L17 29z" fill="#92f4cb"/></svg>TK 经营台</a><span> / </span><strong>P0 核查</strong><a class="back" href="/">← 返回总览</a></div></header>
-<main class="wrap">
-<div class="top"><div><h1>经营卡点核查</h1><p id="time" role="status">正在读取本机市场、五库、达人与设计资料…</p></div>
-<div class="actions"><button id="export" disabled>导出明细</button><button class="primary" id="refresh" disabled>核查中…</button></div></div>
-<div id="counts"></div>
-<section>
-<div class="tools"><b>检查清单</b><span id="total"></span>
-<select id="stage" aria-label="筛选程序进度"><option value="">全部程序</option><option>复用</option><option>补强</option><option>新增</option></select>
-<input type="search" id="query" placeholder="搜索卡点、工具或业务" aria-label="搜索卡点、工具或业务"></div>
-<div id="result" aria-live="polite"><p class="empty">首次核查需要约 10 秒，期间不会发消息、审批、改价或启动采集。</p></div>
-</section>
-<footer>本机只读 · 点击检查项可查看程序依据和人工步骤。补充数据保存在“文档 / TK-P0 / 经营补充.json”，修改后重新核查。导出文件含本地业务数据，请勿公开。</footer>
-</main></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P0 核查 · TK 经营台</title>
+    <link rel="stylesheet" href="/p0.css" />
+    <script defer src="/p0-finance.js"></script>
+    <script defer src="/p0.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap head">
+        <a href="/" aria-label="返回经营台"
+          ><svg width="31" height="31" viewBox="0 0 40 40">
+            <rect width="40" height="40" rx="11" fill="#007f72" />
+            <path d="M9 29V18l6-4v15zm9 0V13l6-4v20zm9 0V18l5-3v14z" fill="#fff" />
+            <path d="M9 29l23-14v5L17 29z" fill="#92f4cb" /></svg
+          >TK 经营台</a
+        ><span> / </span><strong>P0 核查</strong><a class="back" href="/">← 返回总览</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="top">
+        <div>
+          <h1>经营卡点核查</h1>
+          <p id="time" role="status">正在读取本机市场、五库、达人与设计资料…</p>
+        </div>
+        <div class="actions">
+          <button id="export" disabled>导出明细</button
+          ><button class="primary" id="refresh" disabled>核查中…</button>
+        </div>
+      </div>
+      <div id="counts"></div>
+      <section>
+        <div class="tools">
+          <b>检查清单</b><span id="total"></span>
+          <select id="stage" aria-label="筛选程序进度">
+            <option value="">全部程序</option>
+            <option>复用</option>
+            <option>补强</option>
+            <option>新增</option>
+          </select>
+          <input
+            type="search"
+            id="query"
+            placeholder="搜索卡点、工具或业务"
+            aria-label="搜索卡点、工具或业务"
+          />
+        </div>
+        <div id="result" aria-live="polite">
+          <p class="empty">首次核查需要约 10 秒，期间不会发消息、审批、改价或启动采集。</p>
+        </div>
+      </section>
+      <footer>
+        本机只读 · 点击检查项可查看程序依据和人工步骤。补充数据保存在“文档 / TK-P0 /
+        经营补充.json”，修改后重新核查。导出文件含本地业务数据，请勿公开。
+      </footer>
+    </main>
+  </body>
+</html>

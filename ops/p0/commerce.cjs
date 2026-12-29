@@ -1,7 +1,7 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
-const {clean,unique,row,profit,policy}=require('./finance.js')
+const { clean, unique, row, profit, policy } = require('./finance.js')
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
 function localMarket() {
   const h = require('../../market-handoff.cjs')
@@ -78,8 +78,8 @@ function localMarket() {
             site,
             sku: p.sku,
             name: p.name,
-            costCNY:p.costCNY,
-            listBRL:p.listBRL,
+            costCNY: p.costCNY,
+            listBRL: p.listBRL,
             spec: p.spec,
             material: p.material,
           })
@@ -165,18 +165,26 @@ function market(rows, full, versions = [], additions = []) {
     if (fields.length) record.incompleteSources.push({ source, fields })
     map.set(key, record)
   }
-  const edits=new Set(), patchIssues=[]
-  for(const a of additions){
-    const key=JSON.stringify([a.report,clean(a.site).toUpperCase(),clean(a.id)])
-    const r=map.get(key), supplied=dimensions.filter(k=>normalize(a[k]))
-    if(!r||edits.has(key)||a.confirmed!==true||!clean(a.source)||!supplied.length||
-      supplied.some(k=>r.conflicts.includes(k)||(r[k]&&r[k]!==normalize(a[k])))){
-      patchIssues.push((clean(a.id)||'未标 ID')+' 未匹配、重复、无复核依据或与原规格冲突')
+  const edits = new Set(),
+    patchIssues = []
+  for (const a of additions) {
+    const key = JSON.stringify([a.report, clean(a.site).toUpperCase(), clean(a.id)])
+    const r = map.get(key),
+      supplied = dimensions.filter((k) => normalize(a[k]))
+    if (
+      !r ||
+      edits.has(key) ||
+      a.confirmed !== true ||
+      !clean(a.source) ||
+      !supplied.length ||
+      supplied.some((k) => r.conflicts.includes(k) || (r[k] && r[k] !== normalize(a[k])))
+    ) {
+      patchIssues.push((clean(a.id) || '未标 ID') + ' 未匹配、重复、无复核依据或与原规格冲突')
       continue
     }
     edits.add(key)
-    for(const k of supplied)r[k]=normalize(a[k])
-    r.specEvidence=clean(a.source)
+    for (const k of supplied) r[k] = normalize(a[k])
+    r.specEvidence = clean(a.source)
   }
   for (const r of map.values()) {
     if (r.conflicts.length) {
@@ -216,11 +224,11 @@ function market(rows, full, versions = [], additions = []) {
     samples([...groups.values()]),
   )
   grouped.pending = samples(partial)
-  grouped.stats.已补规格=edits.size
-  if(patchIssues.length){
-    grouped.status='blocked'
-    grouped.issues=patchIssues.slice(0,20)
-    grouped.summary+='，补录异常 '+patchIssues.length
+  grouped.stats.已补规格 = edits.size
+  if (patchIssues.length) {
+    grouped.status = 'blocked'
+    grouped.issues = patchIssues.slice(0, 20)
+    grouped.summary += '，补录异常 ' + patchIssues.length
   }
   // 站点 + 商品 ID 用于预警。报告间统计窗口和分类独立，不跨报告合并销量。
   const byProduct = Map.groupBy(map.values(), (r) => JSON.stringify([r.site, r.id]))
@@ -423,7 +431,12 @@ function audit(input = {}, context = {}) {
     errors.push('marketRows 必须为对象数组')
     marketRows = []
   }
-  const [grouped, dedup] = market(marketRows, !!input.marketRows || context.full === true, versions,input.specPatch||[])
+  const [grouped, dedup] = market(
+    marketRows,
+    !!input.marketRows || context.full === true,
+    versions,
+    input.specPatch || [],
+  )
   if (errors.length)
     for (const r of [grouped, dedup]) {
       r.status = 'blocked'
@@ -443,11 +456,15 @@ function audit(input = {}, context = {}) {
     records(input.offers ?? []) && records(skuCatalog)
       ? profit(input.offers ?? [], skuCatalog)
       : row(3, 'blocked', 'offers 或 skuCatalog 必须为对象数组', {})
-  if(records(skuCatalog))offers.history=skuCatalog.filter(r=>clean(r.sku)).map(r=>({
-    report:r.report,sku:clean(r.sku),
-    costCNY:Number.isFinite(r.costCNY)&&r.costCNY>0?r.costCNY:null,
-    listBRL:Number.isFinite(r.listBRL)&&r.listBRL>0?r.listBRL:null
-  }))
+  if (records(skuCatalog))
+    offers.history = skuCatalog
+      .filter((r) => clean(r.sku))
+      .map((r) => ({
+        report: r.report,
+        sku: clean(r.sku),
+        costCNY: Number.isFinite(r.costCNY) && r.costCNY > 0 ? r.costCNY : null,
+        listBRL: Number.isFinite(r.listBRL) && r.listBRL > 0 ? r.listBRL : null,
+      }))
   return [grouped, offers, policy(input.policy ?? {}), dedup, sku]
 }
 module.exports = { audit }
