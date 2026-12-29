@@ -176,12 +176,25 @@ function clips(films, rows) {
   counts.缺实测复核 = flagged.length;
   const candidates = films.flatMap((f,i) => claimPattern.test([f.title,f.feature,f.description,f.scriptText].join(' ')) ? [i+1] : []);
   counts.成片疑似声明 = candidates.length;
-  return item(9, flagged.length ? 'blocked' : !rows.length ? 'missing' : unknown.length || candidates.length ? 'review' : 'ok',
+  const registered=new Set(films.map(f=>f.id)),pairs=new Set(),covered=new Set(),gaps=[]
+  if(films.length){
+    for(const [i,r] of rows.entries()){
+      const k=key(r.film,r.shot)
+      if(!registered.has(r.film)||!text(r.shot)||pairs.has(k)){
+        gaps.push({row:i+1,reason:'成片、镜号缺失或重复'})
+        continue
+      }
+      pairs.add(k);covered.add(r.film)
+    }
+    for(const f of films) if(!covered.has(f.id))gaps.push({film:f.id,reason:'缺逐镜来源清单'})
+  }
+  counts.无镜头清单=films.length-covered.size
+  return item(9, flagged.length ? 'blocked' : !rows.length ? 'missing' : unknown.length || candidates.length || gaps.length ? 'review' : 'ok',
     rows.length ? '镜头 '+rows.length+'，缺实测复核 '+flagged.length : '成片 '+films.length+'，缺逐镜来源记录',
-    counts,[(!rows.length || unknown.length) && '逐镜标实拍、实图剪辑或生成镜头',
+    counts,[(!rows.length || unknown.length) && '逐镜标实拍、实图剪辑或生成镜头',gaps.length && '按成片 ID 和镜号补清单，核对是否漏镜',
       candidates.length && '成片文本疑似性能声明 '+candidates.length+' 条，逐镜核对',
       flagged.length && '性能声明需同 SKU 实测证据和人工复核'],
-    {items:[...unknown.map(row=>({row,reason:'镜头来源待核'})),...flagged.map(row=>({row,reason:'缺实测复核'})),
+    {items:[...gaps,...unknown.map(row=>({row,reason:'镜头来源待核'})),...flagged.map(row=>({row,reason:'缺实测复核'})),
       ...candidates.map(row=>({film:films[row-1].id,reason:'成片疑似性能声明'}))]});
 }
 

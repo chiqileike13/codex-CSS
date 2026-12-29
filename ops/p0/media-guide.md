@@ -24,7 +24,7 @@
     ]}],
     "trials": [{"sku":"S","model":"M1","color":"红","ref":"图1","sample":"试镜1",
       "rightsOk":false,"openingsOk":false,"movementOk":false,"sampleOk":false}],
-    "clips": [{"source":"生成镜头","sku":"S","claim":"防摔","evidence":"实测单1",
+    "clips": [{"film":"F","shot":"01","source":"生成镜头","sku":"S","claim":"防摔","evidence":"实测单1",
       "evidenceSku":"S","evidenceOk":false}],
     "tests": [{"version":"V","post":"001","platform":"TK","account":"账号代号",
       "owner":"自营","traffic":"自然","start":"2026-01-01","end":"2026-01-07",

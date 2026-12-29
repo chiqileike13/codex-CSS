@@ -21,7 +21,7 @@ function shop(rows){
  if(!list(rows).length)return {id:13,status:'missing',summary:'缺变体与购物车快照',stats:{},issues:[],items:[]}
  const seen=new Map(),items=[]
  for(const r of rows){
- const {variantId,sku,priceMinor,currency,imageId,available,device,cart,display={}}=r||{}
+ const {variantId,sku,priceMinor,currency,imageId,available,stock,device,cart,display={}}=r||{}
  const problems=[],check=(ok,msg)=>{if(!ok)problems.push(msg)}
  const price=Number.isSafeInteger(priceMinor)&&priceMinor>=0&&/^[A-Z]{3}$/.test(currency)
  check(['mobile','desktop'].includes(device),'设备')
@@ -30,9 +30,11 @@ function shop(rows){
  check(same(imageId,display?.imageId),'主图')
  check(price&&priceMinor===display?.priceMinor&&currency===display?.currency,'价格或币种')
  check(yes(available)&&available===display?.available&&available===display?.canAdd,'可售状态或加购按钮')
+ check(Number.isSafeInteger(stock)&&stock>=0&&stock===display?.stock,'可售库存数量')
+ if(available===true&&stock===0)check(r.backorder===true,'零库存未确认预售')
  if(available===true)check(same(sku,cart?.sku)&&same(variantId,cart?.variantId),'购物车 SKU 或变体')
  if(available===false)check(cart===null,'售罄仍可加入或未核')
- const expected=JSON.stringify([sku,priceMinor,currency,imageId,available])
+ const expected=JSON.stringify([sku,priceMinor,currency,imageId,available,stock,r.backorder])
  const entry=seen.get(variantId)||{devices:new Set(),expected}
  check(expected===entry.expected,'双端基准冲突')
  check(!entry.devices.has(device),'重复快照')
