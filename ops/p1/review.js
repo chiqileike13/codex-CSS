@@ -8,7 +8,11 @@
   function apply(data) {
     for (const r of data.rows.filter((t) => labels[t.id])) {
       if (!baseline.has(r))
-        baseline.set(r, { status: r.status, summary:r.summary, values: r.items.map((t) => t.人工结论) })
+        baseline.set(r, {
+          status: r.status,
+          summary: r.summary,
+          values: r.items.map((t) => t.人工结论),
+        })
       const start = baseline.get(r)
       let seen = 0,
         failed = 0
@@ -63,7 +67,9 @@
         t.frames
           .map(
             (f, i) =>
-              '<figure><a target="_blank" rel="noopener" href="/preview/'+esc(f.token)+'"><img loading="eager" src="/preview/' +
+              '<figure><a target="_blank" rel="noopener" href="/preview/' +
+              esc(f.token) +
+              '"><img loading="eager" src="/preview/' +
               esc(f.token) +
               '" alt="' +
               ['闭合', '半开', '全开'][i] +
