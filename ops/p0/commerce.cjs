@@ -201,7 +201,7 @@ function market(rows, full, versions = []) {
   const grouped = row(
     1,
     !map.size ? 'missing' : partial.length || invalid ? 'review' : 'ok',
-    groups.size + ' 组规格齐全，' + partial.length + ' 款缺规格，待验样比价',
+    groups.size + ' 组候选，' + partial.length + ' 款规格未齐，待验样比价',
     {
       规格组: groups.size,
       缺规格: partial.length,
