@@ -56,7 +56,8 @@ function localMarket() {
           report,
           site: p.country || site,
           id: p.id,
-          source: p.sourceUrl || p.fastmoss || p.tiktok || '报告' + report,
+          source: '报告' + report,
+          sources: [p.sourceUrl,p.fastmoss,p.tiktok].map(clean).filter(Boolean),
           model: isLadder ? p.structure : report === 1 ? pick(t.fit) : p.modelName,
           size: isLadder
             ? p.heightMin > 0 && p.heightMin === p.heightMax
@@ -148,7 +149,8 @@ function market(rows, full, versions = []) {
     }
     if (map.has(key)) duplicates++
     const source = clean(p.source) || '第' + (i + 1) + '行'
-    if (!record.sources.includes(source)) record.sources.push(source)
+    const sources=Array.isArray(p.sources)?p.sources.map(clean).filter(Boolean):[]
+    record.sources=unique([...record.sources,source,...sources])
     const fields = []
     for (const k of [...metrics, ...dimensions]) {
       const isMetric = metrics.includes(k)
@@ -339,7 +341,6 @@ function policy(p = {}) {
         100,
       ],
     ]) {
-      if (n === undefined && d === undefined) continue
       if (
         !(
           finite(d) &&
@@ -352,6 +353,7 @@ function policy(p = {}) {
         continue
       }
       const actual = (n / d) * scale
+      if(!Number.isFinite(actual)){issues.push(label+' 数据超出范围');continue}
       stats[label] = Number(actual.toFixed(3))
       if (label === '广告倍数' ? actual < target : actual > target) issues.push(label + ' 未达目标')
     }
@@ -504,6 +506,7 @@ function skuCheck(products, mappings, catalog) {
 }
 function audit(input = {}, context = {}) {
   const errors = []
+  const records = value => Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&!Array.isArray(x))
   let marketRows = input.marketRows,
     skuCatalog = input.skuCatalog || [],
     versions = [],
@@ -518,6 +521,10 @@ function audit(input = {}, context = {}) {
       errors.push('市场报告不可用，请核对交接清单与版本')
       marketRows = []
     }
+  if(!records(marketRows)){
+    errors.push('marketRows 必须为对象数组')
+    marketRows=[]
+  }
   const [grouped, dedup] = market(marketRows, !!input.marketRows || context.full === true, versions)
   if (errors.length)
     for (const r of [grouped, dedup]) {
@@ -528,10 +535,12 @@ function audit(input = {}, context = {}) {
   let sku
   try {
     products ??= localProducts()
+    if(!records(products)||!records(input.mappings??[])||!records(skuCatalog))throw Error('输入格式错误')
     sku = skuCheck(products, input.mappings || [], skuCatalog)
   } catch (e) {
     sku = row(15, 'blocked', '五库商品表或映射不可读', {}, ['核对五库路径和输入格式'])
   }
-  return [grouped, profit(input.offers || [], skuCatalog), policy(input.policy), dedup, sku]
+  const offers=records(input.offers??[])&&records(skuCatalog)?profit(input.offers??[],skuCatalog):row(3,'blocked','offers 或 skuCatalog 必须为对象数组',{})
+  return [grouped, offers, policy(input.policy??{}), dedup, sku]
 }
 module.exports = { audit }

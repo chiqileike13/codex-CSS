@@ -56,7 +56,7 @@ function receiptAudit(rows, history=[], incomplete=false) {
   const pending=holds.filter(r=>r.status==='pending').length;
   const issues=[], details=[];
   for (const [i,row] of rows.entries()) if (['pending','uncertain'].includes(row.status)) {
-    details.push({定位:'账本 #'+(i+1),原因:row.status==='pending'?'发送待回读':'结果不明，只读回查'});
+    details.push({定位:'账本 #'+(count(row.index)?row.index:i+1),原因:row.status==='pending'?'发送待回读':'结果不明，只读回查'});
   }
   for (const [i,name] of history.entries()) if (!holds.some(r=>r.handle===name))
     details.push({定位:'历史未决 #'+(i+1),原因:'回执或身份待核'});
