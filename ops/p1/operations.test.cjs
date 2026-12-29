@@ -55,3 +55,12 @@ test('空模板无示例交易，缺加热记录不作判断',()=>{
   assert.deepEqual(template().operations.boosts,[])
   assert.equal(check({boosts:[]})[0].status,'missing')
 })
+test('挂车核对只认同账号、申请与作品；冲突回待核',()=>{
+  const p={n:'hidden',tracking:[{application:'A',items:[{type:'视频',id:'P'}]}]}
+  const row={account:'hidden',application:'A',post:'P',verified:true,evidence:'private-proof'}
+  const result=cartChecks=>check({people:[p],cartChecks})[1]
+  assert.equal(result([row]).stats.挂车待核,0)
+  assert.equal(result([{...row,application:'B'}]).stats.挂车待核,1)
+  assert.equal(result([row,{...row,verified:false}]).stats.挂车待核,1)
+  assert.doesNotMatch(JSON.stringify(result([row])),/private-proof|hidden/)
+})
