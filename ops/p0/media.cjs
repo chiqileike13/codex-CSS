@@ -135,19 +135,28 @@ function library(m) {
 }
 
 function trials(rows) {
-  const missing = [], review = [], failed = [];
+  const missing = [], review = [], failed = [], styles = new Map();
+  for (const r of rows) {
+    if (!text(r.sku) || !text(r.model) || !text(r.color)) continue;
+    if (!styles.has(text(r.sku))) styles.set(text(r.sku),new Set());
+    styles.get(text(r.sku)).add(key(text(r.model),text(r.color)));
+  }
+  const conflicts = [];
   for (const [i,r] of rows.entries()) {
     if (!['sku','model','color','ref'].every(k => text(r[k]))) missing.push(i+1);
+    else if (styles.get(text(r.sku)).size > 1) conflicts.push(i+1);
     else if ([r.rightsOk,r.openingsOk,r.movementOk,r.sampleOk].includes(false)) failed.push(i+1);
     else if (!text(r.sample) || ![r.rightsOk,r.openingsOk,r.movementOk,r.sampleOk].every(v => v === true)) review.push(i+1);
   }
-  const pass = rows.length-missing.length-failed.length-review.length;
-  return item(8, !rows.length ? 'missing' : missing.length || failed.length ? 'blocked' : review.length ? 'review' : 'ok',
+  const pass = rows.length-missing.length-failed.length-review.length-conflicts.length;
+  return item(8, !rows.length ? 'missing' : missing.length || failed.length || conflicts.length ? 'blocked' : review.length ? 'review' : 'ok',
     rows.length ? '试镜 '+rows.length+'，人工核准 '+pass : '未提供款式锁定与试镜记录',
-    {试镜:rows.length,缺字段:missing.length,待复核:review.length,未通过:failed.length,已核准:pass},
+    {试镜:rows.length,缺字段:missing.length,款式冲突:conflicts.length,待复核:review.length,未通过:failed.length,已核准:pass},
     [(!rows.length || missing.length) && '锁定 SKU、机型、颜色和参考图',
+      conflicts.length && '同 SKU 出现不同机型或颜色',
       (!rows.length || review.length || failed.length) && '试一镜，人工核图权、开孔、开合与样片'],
     {items:[...missing.map(row=>({row,reason:'缺锁款字段'})),...review.map(row=>({row,reason:'待复核'})),
+      ...conflicts.map(row=>({row,reason:'同 SKU 款式冲突'})),
       ...failed.map(row=>({row,reason:'未通过'}))]});
 }
 
@@ -215,7 +224,8 @@ function attribution(m) {
     for (const {i,t,sku} of batch) {
       if (invalid.has(i+1)) continue;
       const {owner,traffic,version,start,end,platform,attr} = t;
-      const id = key(sku,version,owner,traffic,platform,start,end,attr);
+      // Zero-play observations must never contribute orders to a measured group.
+      const id = key(sku,version,owner,traffic,platform,start,end,attr,t.plays === 0);
       if (!groups.has(id)) groups.set(id,{sku,version,owner,traffic,platform,start,end,attr,rows:[],plays:0,orders:0});
       const g = groups.get(id);
       g.rows.push(i+1); g.plays += t.plays; g.orders += t.orders;
@@ -235,10 +245,15 @@ function audit(input={},context={}) {
     try { data = snapshot(context.mediaDb ?? dbPath); }
     catch {
       const unavailable = id => item(id,'missing','无法读取五库快照',{},['检查五库路径、权限或表结构']);
-      return [unavailable(2),unavailable(7),trials(list(input.trials ?? input.mediaPatch?.trials)),clips([],list(input.clips ?? input.mediaPatch?.clips)),unavailable(10)];
+      const reports = audit({...input,media:{}});
+      return reports.map(r => [8,9].includes(r.id) ? r : unavailable(r.id));
     }
   }
   try {
+    if (!data || Array.isArray(data) || typeof data !== 'object' ||
+        (input.mediaPatch !== undefined && (!input.mediaPatch || typeof input.mediaPatch !== 'object' || Array.isArray(input.mediaPatch)))) {
+      throw Error('media');
+    }
     const m = overlay(data,input.mediaPatch ?? {},input);
     return [...library(m),trials(m.trials),clips(m.films,m.clips),attribution(m)];
   } catch (e) {

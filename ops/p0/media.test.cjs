@@ -52,6 +52,7 @@ test('Trial approval requires all locks, the sample, and human confirmation', ()
   assert.equal(pick(8,{trials:[{...sample,sample:''}]}).status,'review');
   assert.equal(pick(8,{trials:[{...sample,ref:''}]}).status,'blocked');
   assert.equal(pick(8,{trials:[{...sample,openingsOk:false}]}).status,'blocked');
+  assert.equal(pick(8,{trials:[sample,{...sample,color:'蓝'}]}).stats.款式冲突,2);
 });
 test('Claims require independent SKU-specific evidence, regardless of source', () => {
   const row = {source:'生成镜头',sku:'S',evidenceSku:'S',evidence:'实测单',evidenceOk:true};
@@ -84,4 +85,14 @@ test('Quarantine owner conflicts, invalid dates, mismatched SKU and mixed traffi
     {...basic,sku:'T'},{...basic,traffic:'混合未拆'},{...basic,post:1234}]});
   assert.equal(result.stats.隔离,6);
   assert.deepEqual(result.groups,[]);
+});
+test('Zero-play rows cannot inflate measured conversion', () => {
+  const result = pick(10,source,{tests:[basic,{...basic,post:'04',plays:0,orders:20}]});
+  assert.deepEqual(result.groups.map(g=>g.per1000),[5,null]);
+});
+test('A malformed patch or a repeated record fails without a partial merge', () => {
+  for (const patch of [{assets:[{}]}, {tests:[{...basic,id:'T'},{...basic,id:'T'}]}, {versions:42}, []]) {
+    assert.ok(audit({media:source,mediaPatch:patch}).every(r=>r.status==='blocked'));
+  }
+  assert.equal(pick(10,source,{tests:[basic]}).status,'ok');
 });

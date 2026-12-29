@@ -54,12 +54,17 @@ function receiptAudit(rows, history=[], incomplete=false) {
   const holds=rows.filter(r=>['pending','uncertain'].includes(r.status));
   const who=new Set([...history,...holds.map(r=>r.handle)].filter(Boolean));
   const pending=holds.filter(r=>r.status==='pending').length;
-  const issues=[];
+  const issues=[], details=[];
+  for (const [i,row] of rows.entries()) if (['pending','uncertain'].includes(row.status)) {
+    details.push({定位:'账本 #'+(i+1),原因:row.status==='pending'?'发送待回读':'结果不明，只读回查'});
+  }
+  for (const [i,name] of history.entries()) if (!holds.some(r=>r.handle===name))
+    details.push({定位:'历史未决 #'+(i+1),原因:'回执或身份待核'});
   if (holds.length || history.length) issues.push('回原面板只查回执，结果不明禁止重发');
   if (incomplete) issues.push('消息同步不完整，先核对会话');
   return {id:11,status:issues.length?'blocked':rows.length?'ok':'missing',
     summary:rows.length || history.length?'账本未决 '+holds.length+' 条，合并面板后待核 '+who.size+' 个账号':'无回执可核',
-    issues, stats:{账本待查:pending,结果不明:holds.length-pending,面板待核:history.length,去重账号:who.size,
+    issues, details, stats:{账本待查:pending,结果不明:holds.length-pending,面板待核:history.length,去重账号:who.size,
     已记录发送:rows.filter(r=>r.status==='sent').length}};
 }
 
@@ -67,7 +72,7 @@ function sampleAudit(people, {pendingAt, incomplete=false, receiptPending=[]}={}
   if (!Array.isArray(people) || !people.length || people.some(p=>!Array.isArray(p?.tracks)))
     return missing(12,'缺少达人面板逐款审核结果');
   // Only sanity-check existing recommendations. Do not recompute thresholds or grant approval.
-  const issues=[], missingChecks={}, frequencies=new Map();
+  const issues=[], details=[], missingChecks={}, frequencies=new Map();
   let candidates=0, expired=0, inconsistent=0, pending=0, held=0;
   const names=['当款待审核','实质双向交流','型号适配','当款 Brief','具体拍法','无冲突或暂停'];
   const receipts=new Set(receiptPending);
@@ -79,18 +84,22 @@ function sampleAudit(people, {pendingAt, incomplete=false, receiptPending=[]}={}
       frequencies.set(key,(frequencies.get(key)||0)+1);
     }
   }
-  for (const p of people) for (const t of p.tracks) {
+  for (const [pi,p] of people.entries()) for (const [ti,t] of p.tracks.entries()) {
     if (t.stage!=='待审核') continue;
+    const note=原因=>details.push({定位:'面板 #'+(pi+1)+' · 款 #'+(ti+1),原因});
     pending++;
-    if (t.applicationExpired || (Number.isFinite(t.expiresAt) && t.expiresAt<=Date.now())) {expired++;continue;}
+    if (t.applicationExpired || (Number.isFinite(t.expiresAt) && t.expiresAt<=Date.now())) {expired++;note('已过期');continue;}
     if (!p.n || !t.pid || !t.sku || frequencies.get(identity(p,t))!==1 || typeof t.recommended!=='boolean' ||
-        !Array.isArray(t.routes) || !names.every(n=>typeof t.checks?.[n]==='boolean')) {inconsistent++;continue;}
+        !Array.isArray(t.routes) || !names.every(n=>typeof t.checks?.[n]==='boolean')) {
+      inconsistent++;note('当款标识缺失、重复或证据不全');continue;
+    }
     const gaps=names.filter(n=>!t.checks[n]);
     if (!t.routes.length) gaps.push('能力路径');
     for (const k of gaps) missingChecks[k]=(missingChecks[k]||0)+1;
-    if (t.recommended && gaps.length) inconsistent++;
-    else if (t.recommended && (receipts.has(p.n)||p.reviewHold)) held++;
-    else if (t.recommended) candidates++;
+    if (t.recommended && gaps.length) {inconsistent++;note('推荐与证据冲突');}
+    else if (t.recommended && (receipts.has(p.n)||p.reviewHold)) {held++;note('回执未决或人工暂停');}
+    else if (t.recommended) {candidates++;note(incomplete?'历史候选，先核实同步':'候选，主管复核');}
+    else note(gaps.length?'缺 '+gaps.join('、'):'原面板未推荐');
   }
   if (incomplete) issues.push('样品同步未成功，候选仅供核对历史快照');
   if (inconsistent) issues.push('逐款标识、规则或证据不完整，回原面板复核');
@@ -99,7 +108,7 @@ function sampleAudit(people, {pendingAt, incomplete=false, receiptPending=[]}={}
   if (candidates) issues.push('逐款人工复核，主管决定审批、拒绝与寄样');
   return {id:12,status:incomplete||inconsistent||held?'blocked':pending?'review':'ok',
     summary:'待审快照 '+pending+' 款，原规则候选 '+candidates+' 款，未执行审批',
-    stats:{待审:pending,过期:expired,证据异常:inconsistent,暂缓:held,候选:candidates},issues,missingChecks,
+    stats:{待审:pending,过期:expired,证据异常:inconsistent,暂缓:held,候选:candidates},issues,missingChecks,details,
     ...(Number.isFinite(Date.parse(pendingAt))?{snapshot:new Date(pendingAt).toISOString()}:{})};
 }
 
@@ -107,7 +116,7 @@ function sampleAudit(people, {pendingAt, incomplete=false, receiptPending=[]}={}
 // Only aggregate values leave the child. No network, browser, subprocess or write grants.
 function inspectPanel() {
   const ledger=read(path.join(engine,'seen.json'));
-  const rows=Object.values(ledger).filter(r=>typeof r?.status==='string');
+  const rows=Object.values(ledger).flatMap((r,i)=>typeof r?.status==='string'?[{status:r.status,handle:r.handle,index:i+1}]:[]);
   const history=read(path.join(engine,'panel-local-history.json'));
   const names=[...new Set(history.receipts.filter(r=>['pending','identity'].includes(r.result)).map(r=>r.name))];
   const sync=read(path.join(engine,'panel-status.json'));
