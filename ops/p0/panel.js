@@ -75,6 +75,7 @@ const esc = (v) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 const digits = (x) => String(x).padStart(2, '0')
+if(isP1)Object.assign(cols,{review:'评价编号',product:'商品 ID',stars:'星级',time:'时间',source:'来源',tags:'主题',tests:'实测',term:'搜索词',metric:'销量口径',knownTerms:'已知词',leadBand:'主力价带',leadSales:'价带销量',batches:'批次',stop:'停搜建议',sku:'SKU',offer:'货号',quotedQty:'报价数量',listedCNY:'参考价 CNY',packBasis:'包装口径',outerEvidence:'外箱凭证',orderPreview:'订单预估',comparisonOnly:'仅供比价',missing:'缺项'})
 let data,
   filter = 'all',
   exportsByIndex = [],
@@ -105,15 +106,15 @@ function csv(name, arr) {
 function part(r, label, arr) {
   if (!arr?.length) return ''
   const idx = exportsByIndex.push([digits(r.id) + '-' + label, arr]) - 1
-  const rows = arr.slice(0, 8),
+  const rows = arr.slice(0, isP1?300:8),
     fields = [...new Set(rows.flatMap(Object.keys))]
   return (
-    '<details><summary>' +
-    label +
+    (isP1&&r.id===7&&label==='20 条排期'?'<details open><summary>':'<details><summary>') +
+    esc(label) +
     ' · ' +
     arr.length +
     ' 条' +
-    (arr.length > 8 ? '（预览前 8 条）' : '') +
+    (arr.length > rows.length ? '（预览前 '+rows.length+' 条）' : '') +
     '</summary><div class="scroll"><table><thead><tr>' +
     fields.map((k) => '<th>' + esc(cols[k] || k) + '</th>').join('') +
     '</tr></thead><tbody>' +
@@ -121,7 +122,7 @@ function part(r, label, arr) {
       .map(
         (x) =>
           '<tr>' +
-          fields.map((k) => '<td>' + esc(fmt(x[k]).slice(0, 120)) + '</td>').join('') +
+          fields.map((k) => '<td>' + esc(fmt(x[k]).slice(0, isP1?400:120)) + '</td>').join('') +
           '</tr>',
       )
       .join('') +
@@ -320,6 +321,7 @@ function calculator(r) {
   )
 }
 function trial(e) {
+  if(isP1)return
   const box = e.target.closest('.calc')
   if (!box) return
   const selected = el('trial-sku').value,
