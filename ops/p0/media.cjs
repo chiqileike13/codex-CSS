@@ -1,0 +1,199 @@
+'use strict';
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const dbPath = path.resolve(__dirname, '../../../AI_Video_Workflow/五库管理/创作管理.sqlite3');
+const text = v => typeof v === 'string' ? v.trim() : '';
+const list = v => Array.isArray(v) ? v : [];
+const key = (...fields) => JSON.stringify(fields);
+const index = rows => new Map(rows.map(r => [r.id, r]));
+const item = (id, status, summary, stats, issues = [], extra = {}) =>
+  ({id, status, summary, stats, issues: issues.filter(Boolean), ...extra});
+
+// Mirror the five-library server's catalog + notes overlay in a single read transaction.
+function snapshot(filename) {
+  const db = new DatabaseSync(filename, {readOnly:true});
+  try {
+    db.exec('PRAGMA query_only=ON; BEGIN');
+    const m = {};
+    for (const tab of ['shots','assets','products','films']) {
+      const records = new Map();
+      for (const table of ['catalog','notes']) {
+        for (const {id,entry} of db.prepare('SELECT id,entry FROM '+table+' WHERE tab=? ORDER BY id').iterate(tab))
+          records.set(id, {...records.get(id), ...JSON.parse(entry), id});
+      }
+      m[tab] = [...records.values()];
+    }
+    m.links = db.prepare('SELECT shot,asset,role FROM links ORDER BY shot,asset').all();
+    for (const table of ['versions','tests'])
+      m[table] = db.prepare('SELECT id,entry FROM '+table+' ORDER BY id').all().map(r => ({...JSON.parse(r.entry), id:r.id}));
+    return m;
+  } finally { db.close(); }
+}
+
+function library(m) {
+  const assets = index(m.assets), shots = index(m.shots);
+  const licensed = m.assets.filter(a => a.rights === '已授权').length;
+  const refs = m.assets.filter(a => a.rights === '仅参考').length;
+  const pending = assets.size - refs - licensed;
+  const confirmed = new Set(), pairs = new Map(), conflicts = [], invalid = [];
+  function check(shot, asset, role, source, historical) {
+    if (!shots.has(shot) || !assets.has(asset) || !['实际使用','仅参考'].includes(role))
+      invalid.push(source);
+    if (role === '实际使用' && (assets.get(asset)?.rights !== '已授权' || historical === false))
+      conflicts.push(source);
+  }
+  for (const [i,l] of m.links.entries()) {
+    const [shot,asset,role] = Array.isArray(l) ? l : [l.shot,l.asset,l.role];
+    const pair = key(shot,asset), where = '关联 '+(i+1);
+    const n = invalid.length;
+    check(shot,asset,role,where);
+    if (pairs.has(pair)) invalid.push(where);
+    if (n === invalid.length) confirmed.add(shot);
+    pairs.set(pair,role);
+  }
+  let gaps = 0, versionShots = 0;
+  for (const [i,v] of m.versions.entries()) {
+    if (!list(v.shots).length || !text(v.point)) gaps++;
+    for (const [j,s] of list(v.shots).entries()) {
+      versionShots++;
+      if (!text(s.action) || !list(s.links).length) gaps++;
+      for (const l of list(s.links)) {
+        const [asset,role,,rights] = Array.isArray(l) ? l : [l.asset,l.role,null,l.rights];
+        check(s.id,asset,role,'版本 '+(i+1)+' 镜 '+(j+1),rights === '已授权');
+      }
+    }
+  }
+  // Suggestions are review candidates only. Never write them to links.
+  const suggestions = new Set(), pendingShots = new Set();
+  let usable = 0;
+  for (const a of m.assets) for (const s of list(a.suggest)) {
+    const shot = Array.isArray(s) ? s[0] : s.shot;
+    const pair = key(shot,a.id);
+    if (!shots.has(shot) || pairs.has(pair) || suggestions.has(pair)) continue;
+    suggestions.add(pair);
+    pendingShots.add(shot);
+    if (a.rights === '已授权') usable++;
+  }
+  const n = conflicts.length;
+  return [
+    item(2, n ? 'blocked' : !assets.size ? 'missing' : pending ? 'review' : 'ok',
+      n ? n+' 处实际使用缺授权' : '已授权 '+licensed+'，仅参考 '+refs+'，待核 '+pending,
+      {素材:assets.size,已授权:licensed,仅参考:refs,待核:pending,违规关联:n},
+      [n && '暂停使用，核对当前与版本保存时的授权',...conflicts.slice(0,5),pending && '待核素材不得直接使用'],
+      {pendingRows:m.assets.flatMap((a,i) => ['已授权','仅参考'].includes(a.rights) ? [] : [i+1])}),
+    item(7, invalid.length || n ? 'blocked' : !shots.size ? 'missing' : gaps || !versionShots || pendingShots.size ? 'review' : 'ok',
+      '分镜 '+shots.size+'，已关联 '+confirmed.size+'，候选 '+suggestions.size+' 对',
+      {分镜:shots.size,已关联:confirmed.size,有候选分镜:pendingShots.size,候选对:suggestions.size,授权候选对:usable,
+        版本:m.versions.length,版本分镜:versionShots,缺项:gaps,无效关联:invalid.length},
+      [n && '实际使用缺授权',...invalid.slice(0,5),gaps && '版本缺卖点、动作或素材用途',
+        !versionShots && '暂无带分镜的脚本版本',pendingShots.size && '候选须逐镜确认用途和卖点匹配'])
+  ];
+}
+
+function trials(rows) {
+  const missing = [], review = [], failed = [];
+  for (const [i,r] of rows.entries()) {
+    if (!['sku','model','color','ref'].every(k => text(r[k]))) missing.push(i+1);
+    else if ([r.rightsOk,r.openingsOk,r.movementOk,r.sampleOk].includes(false)) failed.push(i+1);
+    else if (!text(r.sample) || ![r.rightsOk,r.openingsOk,r.movementOk,r.sampleOk].every(v => v === true)) review.push(i+1);
+  }
+  const pass = rows.length-missing.length-failed.length-review.length;
+  return item(8, !rows.length ? 'missing' : missing.length || failed.length ? 'blocked' : review.length ? 'review' : 'ok',
+    rows.length ? '试镜 '+rows.length+'，人工核准 '+pass : '未提供款式锁定与试镜记录',
+    {试镜:rows.length,缺字段:missing.length,待复核:review.length,未通过:failed.length,已核准:pass},
+    [(!rows.length || missing.length) && '锁定 SKU、机型、颜色和参考图',
+      (!rows.length || review.length || failed.length) && '试一镜，人工核图权、开孔、开合与样片'],
+    {rows:{missing,review,failed}});
+}
+
+const claimPattern = /承重|负重|载重|防摔|抗摔|跌落|耐摔|drop[ -]?(proof|test|resistan)|load[ -]?capacity|suporta\s+\d|antiqueda|anti[ -]queda|resistente a quedas|aguanta\s+\d|antica[ií]da|\d\s*(kg|lbs?|公斤|千克)/iu;
+function clips(films, rows) {
+  const counts = {成片:films.length,镜头:rows.length,实拍:0,实图剪辑:0,生成镜头:0,来源待核:0,性能声明:0,缺实测复核:0};
+  const unknown = [], flagged = [];
+  // Film metadata cannot prove the origin of individual shots.
+  for (const [i,r] of rows.entries()) {
+    if (['实拍','实图剪辑','生成镜头'].includes(r.source)) counts[r.source]++;
+    else { counts.来源待核++; unknown.push(i+1); }
+    if (!claimPattern.test([r.claim,r.text,r.scriptText,r.voice,r.caption,...list(r.claims)].join(' ')) && r.performance !== true) continue;
+    counts.性能声明++;
+    if (!text(r.sku) || text(r.evidenceSku) !== text(r.sku) || !text(r.evidence) || r.evidenceOk !== true)
+      flagged.push(i+1);
+  }
+  counts.缺实测复核 = flagged.length;
+  const candidates = films.flatMap((f,i) => claimPattern.test([f.title,f.feature,f.description,f.scriptText].join(' ')) ? [i+1] : []);
+  counts.成片疑似声明 = candidates.length;
+  return item(9, flagged.length ? 'blocked' : !rows.length ? 'missing' : unknown.length || candidates.length ? 'review' : 'ok',
+    rows.length ? '镜头 '+rows.length+'，缺实测复核 '+flagged.length : '成片 '+films.length+'，缺逐镜来源记录',
+    counts,[(!rows.length || unknown.length) && '逐镜标实拍、实图剪辑或生成镜头',
+      candidates.length && '成片文本疑似性能声明 '+candidates.length+' 条，逐镜核对',
+      flagged.length && '性能声明需同 SKU 实测证据和人工复核'],{rows:{unknown,flagged,candidates}});
+}
+
+function isDate(s) {
+  return /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
+}
+function attribution(m) {
+  const versions = index(m.versions), products = index(m.products);
+  const posts = new Map(), windows = new Map(), invalid = new Map(), groups = new Map();
+  function reject(i,why) { invalid.set(i+1,why); }
+  for (const [i,t] of m.tests.entries()) {
+    const v = versions.get(t.version), p = products.get(v?.product);
+    const sku = text(v?.sku) || text(p?.sku);
+    if (!v || !sku || (text(p?.sku) && sku !== text(p.sku)) || (t.sku !== undefined && text(t.sku) !== sku))
+      reject(i,'版本或 SKU 不匹配');
+    else if (!['version','post','platform','account','attr'].every(k => text(t[k]) && text(t[k]) === t[k]) ||
+        !['自营','达人'].includes(t.owner) || !['自然','付费'].includes(t.traffic)) reject(i,'缺标识或流量未拆分');
+    else if (!isDate(t.start) || !isDate(t.end) || t.start > t.end ||
+        ![t.plays,t.orders].every(n => Number.isSafeInteger(n) && n >= 0)) reject(i,'日期或计数无效');
+    else {
+      const post = key(t.platform,t.account,t.post), binding = key(t.owner,t.version,sku);
+      if (!posts.has(post)) posts.set(post,{binding,ids:[],bad:false});
+      const entry = posts.get(post);
+      entry.ids.push(i);
+      if (entry.binding !== binding) entry.bad = true;
+      const window = key(post,t.traffic,t.attr);
+      if (!windows.has(window)) windows.set(window,[]);
+      windows.get(window).push({i,t,sku});
+    }
+  }
+  for (const p of posts.values()) if (p.bad) for (const i of p.ids) reject(i,'同视频绑定冲突');
+  for (const batch of windows.values()) {
+    let last;
+    for (const cur of batch.sort((a,b) => a.t.start.localeCompare(b.t.start))) {
+      if (last && cur.t.start <= last.t.end) {
+        reject(cur.i,'统计期重叠'); reject(last.i,'统计期重叠');
+      }
+      if (!last || last.t.end < cur.t.end) last = cur;
+    }
+    for (const {i,t,sku} of batch) {
+      if (invalid.has(i+1)) continue;
+      const {owner,traffic,version,start,end,platform,attr} = t;
+      const id = key(sku,version,owner,traffic,platform,start,end,attr);
+      if (!groups.has(id)) groups.set(id,{sku,version,owner,traffic,platform,start,end,attr,rows:[],plays:0,orders:0});
+      const g = groups.get(id);
+      g.rows.push(i+1); g.plays += t.plays; g.orders += t.orders;
+    }
+  }
+  const valid = [...groups.values()].map(g => ({...g,per1000:g.plays ? +(1000*g.orders/g.plays).toFixed(4) : null}));
+  return item(10,!m.tests.length ? 'missing' : invalid.size ? 'blocked' : 'ok',
+    '测试 '+m.tests.length+'，可比组 '+valid.length+'，隔离 '+invalid.size,
+    {版本:m.versions.length,测试:m.tests.length,可比组:valid.length,隔离:invalid.size},
+    [!m.tests.length && '待录入脚本版本及分流数据',...new Set(invalid.values())],
+    {groups:valid,rejected:Object.fromEntries(invalid)});
+}
+
+function audit(input={},context={}) {
+  let data = input.media;
+  if (data === undefined) {
+    try { data = snapshot(context.mediaDb ?? dbPath); }
+    catch {
+      const unavailable = id => item(id,'missing','无法读取五库快照',{},['检查五库路径、权限或表结构']);
+      return [unavailable(2),unavailable(7),trials(list(input.trials)),clips([],list(input.clips)),unavailable(10)];
+    }
+  }
+  const m = {};
+  for (const field of ['shots','assets','products','links','versions','tests','films']) m[field] = list(data[field]);
+  return [...library(m),trials(list(data.trials ?? input.trials)),clips(m.films,list(data.clips ?? input.clips)),attribution(m)];
+}
+module.exports = { audit };
