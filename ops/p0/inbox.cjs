@@ -15,7 +15,7 @@ const missing = (id, summary) => ({id, status:'missing', summary, issues:[summar
 function latestPlan() {
   const root = path.join(tk, '.market-local');
   const files = fs.globSync([1,2,3,4].map(n => '*/'.repeat(n)+'exceptions.json'), {cwd:root});
-  const plans = files.filter(f => !/(?:test|demo|fixture|mock|check)(?:[\\/]|$)/i.test(f.split(path.sep).slice(-2)[0]))
+  const plans = files.filter(f => !/(?:test|demo|fixture|mock|check)$/i.test(path.basename(path.dirname(f))))
     .map(f => path.join(root, f)).filter(f => fs.existsSync(path.join(path.dirname(f),'summary.json')))
     .map(file => ({file, time:fs.statSync(file).mtimeMs})).sort((a,b) => b.time-a.time);
   if (!plans.length) return null;
@@ -32,7 +32,7 @@ function collectionAudit({summary:s, exceptions:e, state, at}={}) {
     return missing(5,'采集摘要与异常表缺失或不一致，停止生成补缺清单');
   }
   const issues = [], todo = s.pending-s.hold;
-  const verify = ['human-verification','challenge'].includes(state);
+  const verify = ['human-verification','challenge'].includes(state ?? s.state);
   const halt = verify || state==='paused' || s.signal==='review_blocked' || !!(s.hold+s.rejected+s.unresolved);
   if (verify) issues.push('原标签人工验证；保留原批次和断点，禁止自动重试');
   if (state==='paused') issues.push('原批次已暂停，先核对中断原因');
@@ -48,7 +48,8 @@ function collectionAudit({summary:s, exceptions:e, state, at}={}) {
 }
 
 function receiptAudit(rows, history=[], incomplete=false) {
-  if (!Array.isArray(rows) || !Array.isArray(history) || rows.some(r=>!r || typeof r.status!=='string'))
+  if (!Array.isArray(rows) || !Array.isArray(history) || rows.some(r=>!r || typeof r.status!=='string' ||
+      (['pending','uncertain','sent'].includes(r.status) && !r.handle)))
     return missing(11,'回执快照缺失或格式异常');
   const holds=rows.filter(r=>['pending','uncertain'].includes(r.status));
   const who=new Set([...history,...holds.map(r=>r.handle)].filter(Boolean));
@@ -66,18 +67,24 @@ function sampleAudit(people, {pendingAt, incomplete=false, receiptPending=[]}={}
   if (!Array.isArray(people) || !people.length || people.some(p=>!Array.isArray(p?.tracks)))
     return missing(12,'缺少达人面板逐款审核结果');
   // Only sanity-check existing recommendations. Do not recompute thresholds or grant approval.
-  const issues=[], missingChecks={}, seen=new Set();
+  const issues=[], missingChecks={}, frequencies=new Map();
   let candidates=0, expired=0, inconsistent=0, pending=0, held=0;
   const names=['当款待审核','实质双向交流','型号适配','当款 Brief','具体拍法','无冲突或暂停'];
   const receipts=new Set(receiptPending);
+  const identity=(p,t)=>JSON.stringify([p.n,t.pid,t.sku]);
+  for (const p of people) for (const t of p.tracks) {
+    if (!t || typeof t.stage!=='string') return missing(12,'逐款审核快照格式异常');
+    if (t.stage==='待审核') {
+      const key=identity(p,t);
+      frequencies.set(key,(frequencies.get(key)||0)+1);
+    }
+  }
   for (const p of people) for (const t of p.tracks) {
     if (t.stage!=='待审核') continue;
     pending++;
     if (t.applicationExpired || (Number.isFinite(t.expiresAt) && t.expiresAt<=Date.now())) {expired++;continue;}
-    const key=JSON.stringify([p.n,t.pid,t.sku]);
-    if (!p.n || !t.pid || !t.sku || seen.has(key) || typeof t.recommended!=='boolean' ||
+    if (!p.n || !t.pid || !t.sku || frequencies.get(identity(p,t))!==1 || typeof t.recommended!=='boolean' ||
         !Array.isArray(t.routes) || !names.every(n=>typeof t.checks?.[n]==='boolean')) {inconsistent++;continue;}
-    seen.add(key);
     const gaps=names.filter(n=>!t.checks[n]);
     if (!t.routes.length) gaps.push('能力路径');
     for (const k of gaps) missingChecks[k]=(missingChecks[k]||0)+1;
