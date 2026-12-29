@@ -12,7 +12,7 @@ const read = f => JSON.parse(fs.readFileSync(path.join(engine,f+'.json'),'utf8')
 const list = a => Array.isArray(a)?a:[]
 const text = s => typeof s==='string' && s.trim().length>0 && s===s.trim()
 const count = n => Number.isSafeInteger(n)&&n>=0
-const template = () => ({operations:{people:[],receipts:[],boosts:[],periods:[],events:[]}})
+const template = () => ({operations:{people:[],receipts:[],cartChecks:[],boosts:[],periods:[],events:[]}})
 const report = (id,status,summary,stats={},issues=[],items=[],tables=[]) =>
   ({id,status,summary,stats,issues,items,tables})
 
@@ -32,10 +32,21 @@ function question(p) {
   if (checks['具体拍法']===false) return '确认拍法'
   return ''
 }
-function follow(people,receipts=[],sync={}) {
+function follow(people,receipts=[],sync={},cartChecks=[]) {
   const held=new Set(receipts.filter(r=>['pending','uncertain','identity'].includes(r.status)).map(r=>r.handle))
   const queue=[], deliveries=[], works=[]
   const issues=[]
+  const carts=new Map(),matched=new Set()
+  const link=(account,application,post)=>JSON.stringify([account,application,post])
+  for(const row of cartChecks) {
+    if(![row?.account,row?.application,row?.post].every(text)||typeof row.verified!=='boolean'||!text(row.evidence)){
+      issues.push('挂车核对缺账号、申请、作品、结论或凭据')
+      continue
+    }
+    const k=link(row.account,row.application,row.post)
+    if(carts.has(k)&&carts.get(k)!==row.verified) {carts.set(k,null);issues.push('同申请同作品挂车证据冲突')}
+    else carts.set(k,row.verified)
+  }
   if (sync.incomplete) issues.push('部分同步不完整，按历史快照排查，先核对原面板')
   for (const [pi,p] of people.entries()) {
     if (!text(p?.n)) throw Error('account')
@@ -66,7 +77,11 @@ function follow(people,receipts=[],sync={}) {
         signed?'跟进拍摄和发布时间':t.state==='在途'?'等待签收':'核实签收及作品'
       deliveries.push({定位:ref,签收:delivery,发布:publish,下一步:step})
       for (const [i,v] of rows.entries()) {
-        const cart=v.cartVerified===true?'已核挂车':v.cartVerified===false?'确认未挂车':'挂车待核'
+        const id=link(p.n,t.application,v.id)
+        if(carts.has(id)) matched.add(id)
+        let proof=carts.has(id)?carts.get(id):v.cartVerified
+        if(typeof v.cartVerified==='boolean'&&proof!==v.cartVerified) {proof=null;issues.push('挂车证据与原记录冲突')}
+        const cart=proof===true?'已核挂车':proof===false?'确认未挂车':'挂车待核'
         const orders=count(v.same)?v.same:null
         const verify=orders===null || (!orders && (Number(v.orders)>0 || v.valid>0))
         works.push({定位:ref+' · 作品 #'+(i+1),渠道:v.type==='直播'?'直播':v.type==='视频'?'视频':'待核',
@@ -74,28 +89,30 @@ function follow(people,receipts=[],sync={}) {
       }
     }
   }
+  if(carts.size!==matched.size) issues.push('部分挂车核对未匹配到对应申请及作品')
   const stats={面板账号:people.length,来信待答:queue.filter(r=>r.处理.startsWith('AI')).length,
     暂缓:queue.filter(r=>r.处理.startsWith('先核')).length,到期复查:queue.filter(r=>r.处理.startsWith('原面板')).length,
     履约:deliveries.length,作品关联:works.length,挂车待核:works.filter(r=>r.挂车==='挂车待核').length,
-    有同商品成交:works.filter(r=>r.同商品有效订单>0).length}
+    有同商品成交:works.filter(r=>r.同商品有效订单>0).length,
+    签收有记录:deliveries.filter(r=>r.签收==='有签收记录').length,已见作品:deliveries.filter(r=>r.发布==='已见作品').length}
   if(stats.挂车待核) issues.push('橱窗、发布及成交不能代替作品挂车证据')
   return report(9,!people.length?'missing':queue.length||deliveries.length||issues.length?'review':'ok',
-    '待答 '+stats.来信待答+'，到期复查 '+stats.到期复查+'，履约 '+stats.履约+' 条',stats,issues,queue,
+    '待答 '+stats.来信待答+'，到期复查 '+stats.到期复查+'，履约 '+stats.履约+' 条',stats,[...new Set(issues)],queue,
     [{name:'签收与发布',rows:deliveries},{name:'挂车与成交',rows:works}])
 }
-function inspect() {
+function inspect(extra) {
   const view=require(path.join(panel,'panel-data.cjs')).build()
   const history=list(view.report?.receiptPending).map(handle=>({handle,status:'identity'}))
   const receipts=Object.values(read('seen')).filter(r=>r?.handle&&r?.status)
   const incomplete=['messages','threads','samples','content','sales'].some(k=>!view.sync?.[k]?.ok||view.sync[k].stopped)
-  return follow(view.people,[...receipts,...history],{incomplete})
+  return follow(view.people,[...receipts,...history,...extra.receipts],{incomplete},extra.cartChecks)
 }
-function snapshot() {
+function snapshot(extra) {
   const allow=[__filename,panel,local]
   const src=fs.readFileSync(path.join(engine,'panel-source.txt'),'utf8').trim()
   if (path.isAbsolute(src)&&!src.includes('*')&&/\.csv$/i.test(src)) allow.push(src)
   return JSON.parse(execFileSync(process.execPath,['--permission',...allow.map(f=>'--allow-fs-read='+f),__filename,'--panel'],
-    {encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','ignore']}))
+    {encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:8*1024*1024,input:JSON.stringify(extra),stdio:['pipe','pipe','ignore']}))
 }
 
 // All comparisons use [start,end). Explicit offsets avoid silent time-zone changes.
@@ -192,13 +209,13 @@ function audit(input={},context={}) {
     ads=promotion({...op,periods:op.periods.length?op.periods:data.periods},data)
   } catch {ads=report(3,'blocked','加热明细或五库快照异常',{},['核对数组格式与五库权限'])}
   try {
-    if(!Array.isArray(op.people)||!Array.isArray(op.receipts)) throw Error()
-    people=op.people.length?follow(op.people,op.receipts):snapshot()
+    if(![op.people,op.receipts,op.cartChecks].every(Array.isArray)) throw Error()
+    people=op.people.length?follow(op.people,op.receipts,{},op.cartChecks):snapshot({receipts:op.receipts,cartChecks:op.cartChecks})
   } catch {people=report(9,'missing','达人快照不可用',{},['检查 TK 项目及本机面板快照'])}
   return [ads,people]
 }
 if(require.main===module) {
   const child=process.argv[2]==='--panel' && process.permission && !process.permission.has('fs.write')
-  console.log(JSON.stringify(child?inspect():audit()))
+  console.log(JSON.stringify(child?inspect(JSON.parse(fs.readFileSync(0,'utf8'))):audit()))
 }
 module.exports={audit,template}
