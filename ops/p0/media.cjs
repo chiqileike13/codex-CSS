@@ -8,7 +8,39 @@ const list = v => Array.isArray(v) ? v : [];
 const key = (...fields) => JSON.stringify(fields);
 const index = rows => new Map(rows.map(r => [r.id, r]));
 const item = (id, status, summary, stats, issues = [], extra = {}) =>
-  ({id, status, summary, stats, issues: issues.filter(Boolean), ...extra});
+  ({id, status, summary, stats, issues: issues.filter(Boolean), items:[], ...extra});
+
+const fields = ['assets','shots','links','products','versions','tests','films','clips','trials'];
+function template() {
+  return {mediaPatch:Object.fromEntries(fields.map(k => [k,[]]))};
+}
+function overlay(data, patch, input) {
+  const m = {};
+  for (const field of fields) {
+    const base = data[field] ?? (['clips','trials'].includes(field) ? input[field] : undefined) ?? [];
+    const add = patch[field] ?? [];
+    if (![base,add].every(a => Array.isArray(a) && a.every(r => r && typeof r === 'object' &&
+      (!Array.isArray(r) || field === 'links')))) throw Error(field);
+    if (field === 'clips' || field === 'trials') {
+      m[field] = base.concat(add);
+      continue;
+    }
+    const rows = new Map();
+    for (const batch of [base,add]) {
+      const seen = new Set();
+      for (const value of batch) {
+        const row = Array.isArray(value) ? {shot:value[0],asset:value[1],role:value[2]} : value;
+        const id = field === 'links' ? key(row.shot,row.asset) :
+          field === 'tests' && !row.id ? Symbol() : text(row.id);
+        if (!id || seen.has(id) || (['versions','tests'].includes(field) && rows.has(id))) throw Error(field);
+        seen.add(id);
+        rows.set(id,{...rows.get(id),...row});
+      }
+    }
+    m[field] = [...rows.values()];
+  }
+  return m;
+}
 
 // Mirror the five-library server's catalog + notes overlay in a single read transaction.
 function snapshot(filename) {
@@ -36,12 +68,17 @@ function library(m) {
   const licensed = m.assets.filter(a => a.rights === '已授权').length;
   const refs = m.assets.filter(a => a.rights === '仅参考').length;
   const pending = assets.size - refs - licensed;
-  const confirmed = new Set(), pairs = new Map(), conflicts = [], invalid = [];
+  const confirmed = new Set(), pairs = new Set(), conflicts = [], invalid = [];
+  const tasks = m.assets.filter(a => !['已授权','仅参考'].includes(a.rights))
+    .map(a => ({asset:a.id,reason:'核授权'}));
+  const todo = [];
   function check(shot, asset, role, source, historical) {
     if (!shots.has(shot) || !assets.has(asset) || !['实际使用','仅参考'].includes(role))
       invalid.push(source);
-    if (role === '实际使用' && (assets.get(asset)?.rights !== '已授权' || historical === false))
+    if (role === '实际使用' && (assets.get(asset)?.rights !== '已授权' || historical === false)) {
       conflicts.push(source);
+      tasks.push({shot,asset,reason:source+' 缺授权'});
+    }
   }
   for (const [i,l] of m.links.entries()) {
     const [shot,asset,role] = Array.isArray(l) ? l : [l.shot,l.asset,l.role];
@@ -50,14 +87,18 @@ function library(m) {
     check(shot,asset,role,where);
     if (pairs.has(pair)) invalid.push(where);
     if (n === invalid.length) confirmed.add(shot);
-    pairs.set(pair,role);
+    pairs.add(pair);
   }
   let gaps = 0, versionShots = 0;
   for (const [i,v] of m.versions.entries()) {
-    if (!list(v.shots).length || !text(v.point)) gaps++;
+    if (!list(v.shots).length || !text(v.point)) {
+      gaps++; todo.push({version:v.id,reason:'缺分镜或卖点'});
+    }
     for (const [j,s] of list(v.shots).entries()) {
       versionShots++;
-      if (!text(s.action) || !list(s.links).length) gaps++;
+      if (!text(s.action) || !list(s.links).length || !shots.has(s.id)) {
+        gaps++; todo.push({version:v.id,shot:s.id,reason:'缺动作、用途或分镜记录'});
+      }
       for (const l of list(s.links)) {
         const [asset,role,,rights] = Array.isArray(l) ? l : [l.asset,l.role,null,l.rights];
         check(s.id,asset,role,'版本 '+(i+1)+' 镜 '+(j+1),rights === '已授权');
@@ -73,6 +114,7 @@ function library(m) {
     if (!shots.has(shot) || pairs.has(pair) || suggestions.has(pair)) continue;
     suggestions.add(pair);
     pendingShots.add(shot);
+    todo.push({shot,asset:a.id,reason:a.rights === '已授权' ? '待确认用途' : '仅可参考'});
     if (a.rights === '已授权') usable++;
   }
   const n = conflicts.length;
@@ -81,13 +123,14 @@ function library(m) {
       n ? n+' 处实际使用缺授权' : '已授权 '+licensed+'，仅参考 '+refs+'，待核 '+pending,
       {素材:assets.size,已授权:licensed,仅参考:refs,待核:pending,违规关联:n},
       [n && '暂停使用，核对当前与版本保存时的授权',...conflicts.slice(0,5),pending && '待核素材不得直接使用'],
-      {pendingRows:m.assets.flatMap((a,i) => ['已授权','仅参考'].includes(a.rights) ? [] : [i+1])}),
+      {items:tasks}),
     item(7, invalid.length || n ? 'blocked' : !shots.size ? 'missing' : gaps || !versionShots || pendingShots.size ? 'review' : 'ok',
       '分镜 '+shots.size+'，已关联 '+confirmed.size+'，候选 '+suggestions.size+' 对',
       {分镜:shots.size,已关联:confirmed.size,有候选分镜:pendingShots.size,候选对:suggestions.size,授权候选对:usable,
         版本:m.versions.length,版本分镜:versionShots,缺项:gaps,无效关联:invalid.length},
       [n && '实际使用缺授权',...invalid.slice(0,5),gaps && '版本缺卖点、动作或素材用途',
-        !versionShots && '暂无带分镜的脚本版本',pendingShots.size && '候选须逐镜确认用途和卖点匹配'])
+        !versionShots && '暂无带分镜的脚本版本',pendingShots.size && '候选须逐镜确认用途和卖点匹配'],
+      {items:todo})
   ];
 }
 
@@ -104,7 +147,8 @@ function trials(rows) {
     {试镜:rows.length,缺字段:missing.length,待复核:review.length,未通过:failed.length,已核准:pass},
     [(!rows.length || missing.length) && '锁定 SKU、机型、颜色和参考图',
       (!rows.length || review.length || failed.length) && '试一镜，人工核图权、开孔、开合与样片'],
-    {rows:{missing,review,failed}});
+    {items:[...missing.map(row=>({row,reason:'缺锁款字段'})),...review.map(row=>({row,reason:'待复核'})),
+      ...failed.map(row=>({row,reason:'未通过'}))]});
 }
 
 const claimPattern = /承重|负重|载重|防摔|抗摔|跌落|耐摔|drop[ -]?(proof|test|resistan)|load[ -]?capacity|suporta\s+\d|antiqueda|anti[ -]queda|resistente a quedas|aguanta\s+\d|antica[ií]da|\d\s*(kg|lbs?|公斤|千克)/iu;
@@ -127,7 +171,9 @@ function clips(films, rows) {
     rows.length ? '镜头 '+rows.length+'，缺实测复核 '+flagged.length : '成片 '+films.length+'，缺逐镜来源记录',
     counts,[(!rows.length || unknown.length) && '逐镜标实拍、实图剪辑或生成镜头',
       candidates.length && '成片文本疑似性能声明 '+candidates.length+' 条，逐镜核对',
-      flagged.length && '性能声明需同 SKU 实测证据和人工复核'],{rows:{unknown,flagged,candidates}});
+      flagged.length && '性能声明需同 SKU 实测证据和人工复核'],
+    {items:[...unknown.map(row=>({row,reason:'镜头来源待核'})),...flagged.map(row=>({row,reason:'缺实测复核'})),
+      ...candidates.map(row=>({film:films[row-1].id,reason:'成片疑似性能声明'}))]});
 }
 
 function isDate(s) {
@@ -180,7 +226,7 @@ function attribution(m) {
     '测试 '+m.tests.length+'，可比组 '+valid.length+'，隔离 '+invalid.size,
     {版本:m.versions.length,测试:m.tests.length,可比组:valid.length,隔离:invalid.size},
     [!m.tests.length && '待录入脚本版本及分流数据',...new Set(invalid.values())],
-    {groups:valid,rejected:Object.fromEntries(invalid)});
+    {groups:valid,items:[...invalid].map(([row,reason])=>({row,reason}))});
 }
 
 function audit(input={},context={}) {
@@ -189,11 +235,15 @@ function audit(input={},context={}) {
     try { data = snapshot(context.mediaDb ?? dbPath); }
     catch {
       const unavailable = id => item(id,'missing','无法读取五库快照',{},['检查五库路径、权限或表结构']);
-      return [unavailable(2),unavailable(7),trials(list(input.trials)),clips([],list(input.clips)),unavailable(10)];
+      return [unavailable(2),unavailable(7),trials(list(input.trials ?? input.mediaPatch?.trials)),clips([],list(input.clips ?? input.mediaPatch?.clips)),unavailable(10)];
     }
   }
-  const m = {};
-  for (const field of ['shots','assets','products','links','versions','tests','films']) m[field] = list(data[field]);
-  return [...library(m),trials(list(data.trials ?? input.trials)),clips(m.films,list(data.clips ?? input.clips)),attribution(m)];
+  try {
+    const m = overlay(data,input.mediaPatch ?? {},input);
+    return [...library(m),trials(m.trials),clips(m.films,m.clips),attribution(m)];
+  } catch (e) {
+    return [2,7,8,9,10].map(id => item(id,'blocked','五库补录格式错误',{},
+      [(fields.includes(e.message) ? e.message+' ' : '')+'检查数组、必填 ID 及重复记录']));
+  }
 }
-module.exports = { audit };
+module.exports = { audit, template };
