@@ -180,3 +180,5 @@
     min-width: 82px;
   }
 }
+.phase a{width:100%;display:block;cursor:zoom-in}
+@media(max-width:480px){.actions{gap:6px;flex-wrap:wrap}.actions button{padding:7px 9px;font-size:13px}}
