@@ -1,0 +1,20 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),cp=require('node:child_process')
+const tk=path.resolve(process.env.TK_PROJECT||path.join(__dirname,'../TK'))
+const root=path.resolve(process.env.TK_MARKET_ROOT||path.join(require('os').homedir(),'Documents','TK-Market'))
+const registry=JSON.parse(fs.readFileSync(path.join(root,'reports.json'),'utf8'))
+const script=path.join(tk,'.agents/skills/tiktok-product-collection/scripts/create-queue.cjs')
+for(const [site,id,count,sales,extra] of [['MX',23,1753,151933,10],['US',24,3748,703568,138],['BR',22,4563,725327,134]]){
+ const file=path.join(root,registry.find(r=>r.id===id).file)
+ const run=f=>JSON.parse(cp.execFileSync(process.execPath,[script,f],{maxBuffer:48*1024*1024}))
+ const queue=run(file),a=queue.products
+ assert.equal(a.length,count)
+ assert.equal(a.filter(x=>x.fastmoss&&x.tiktok).length,count,'Missing links '+site)
+ assert.equal(queue.poolVersion,19)
+ assert.equal(queue.unresolved.length,0)
+ assert.equal(a.filter(x=>x.sourceSalesMonth===null&&x.sourceVideoSales!=null).length,extra)
+ assert.equal(a.reduce((sum,x)=>sum+(x.sourceSalesMonth||0),0),sales)
+ assert(a.some(x=>x.keywords.length))
+ assert(a.every(x=>x.market===site&&typeof x.productId==='string'&&x.sourceRanks))
+ assert.deepEqual(run(file.replace(/html$/,'json')).products,a)
+ console.log(site,count,sales,extra,'HTML/JSON queue OK')
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TK 经营台</title>
+    <link rel="stylesheet" href="ui.css" />
+    <script defer src="ui.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 40 40" width="36" height="36">
+          <rect width="40" height="40" rx="11" fill="#007f72" />
+          <path
+            d="M9 29V18l6-4v15zm9 0V13l6-4v20zm9 0V18l5-3v14z"
+            fill="#fff"
+          />
+          <path d="M9 29l23-14v5L17 29z" fill="#92f4cb" /></svg
+        >TK 经营台
+      </div>
+      <nav></nav>
+      <div class="foot">
+        <button data-go="status" id="status"></button>
+        <div class="profile">
+          <strong>TK</strong>
+          <div>运营工作区<small>本机 · 私有访问</small></div>
+        </div>
+      </div>
+    </aside>
+    <div id="shell">
+      <header>
+        <button id="menu" aria-label="展开导航"></button><span id="crumb"></span
+        ><button id="find"></button
+        ><button id="reload" aria-label="刷新数据" title="刷新本地数据"></button
+        ><button id="tasks" aria-label="查看待办"></button>
+      </header>
+      <main></main>
+    </div>
+    <dialog><div id="modal"></div></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

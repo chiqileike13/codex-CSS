@@ -1,0 +1,25 @@
+/* Append inside the style16 template so styles reach the dashboard shadow root. */
+.salesview .k16 b, .salesview .k16 small { font-variant-numeric: tabular-nums }
+.salesview .finder :is(input,select):focus-visible, button:focus-visible {
+  outline: 2px solid #eac477;
+  outline-offset: 2px;
+}
+.salesview .k16 { min-width: 0; border-radius: 12px }
+.salesview .k16 small { overflow-wrap: anywhere; white-space: normal }
+@media (max-width: 700px) {
+  .salesview { display: flex; flex-direction: column }
+  .salesview > .headrow { order: -2; margin-bottom: 12px }
+  .salesview > #chart16 { display: contents }
+  .salesview #chart16 > .kpis {
+    order: -1;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+    margin: 0 0 14px;
+  }
+  .salesview .kpis .k16 { padding: 12px 10px }
+  .salesview .kpis .k16 b { font-size: clamp(18px,5.4vw,24px); letter-spacing: -.03em }
+  .salesview .kpis .k16 small { font-size: 11px; line-height: 1.45 }
+  .salesview .finder :is(input,select) { min-height: 44px; font-size: 16px }
+  .salesview .files button, nav button { min-height: 44px }
+  nav { scroll-padding-inline: 10px; scrollbar-width: thin; scrollbar-color: #927849 transparent }
+}
