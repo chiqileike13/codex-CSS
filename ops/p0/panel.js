@@ -71,3 +71,37 @@ document.addEventListener('click',e=>{
  if(b.dataset.csv!=null)csv(...exportsByIndex[Number(b.dataset.csv)])
 })
 load()
+
+Object.assign(cols,{costCNY:'历史采购价 CNY',listBRL:'历史标价 BRL',film:'成片',specEvidence:'补录依据'})
+function calculator(r){
+ const fields={price:'活动价',goods:'货品',logistics:'物流',commission:'佣金',ads:'广告',samples:'样品',afterSales:'售后',other:'其他（可选）'}
+ return '<div class="calc"><b>单件利润试算 · BRL</b>　仅本页试算，不保存或改价。各项用同一币种，无费用填 0。'+
+ '<div class="grid"><label>选择 SKU<select id="trial-sku"><option value="">选择历史 SKU</option>'+(r.history||[]).map((x,i)=>'<option value="'+i+'">'+esc(x.sku)+'</option>').join('')+'</select></label><div id="source-price">历史采购价和标价仅供参考</div><label>1 CNY 折合 BRL<input type="number" step="any" min="0" id="fx" placeholder="手填核准汇率"></label><button id="convert" disabled>折算并填货品</button>'+
+ Object.entries(fields).map(([key,label])=>'<label>'+label+'<input min="0" step=".01" type="number" data-cost="'+key+'" inputmode="decimal"></label>').join('')+
+ '</div><output id="margin">请填写卖家优惠后、未扣费的单件价格和六项成本。</output></div>'
+}
+function trial(e){
+ const box=e.target.closest('.calc')
+ if(!box)return
+ const selected=el('trial-sku').value, row=selected===''?null:data.rows[2].history[Number(selected)]
+ const rate=el('fx').valueAsNumber
+ el('convert').disabled=!(row?.costCNY>0&&Number.isFinite(rate)&&rate>0)
+ el('source-price').textContent=row?'历史采购价 '+(row.costCNY??'未录')+' CNY · 标价 '+(row.listBRL??'未录')+' BRL':'历史采购价和标价仅供参考'
+ const fields=[...box.querySelectorAll('[data-cost]')]
+ if(e.target.id==='trial-sku')for(const i of fields)i.value=''
+ const goods=box.querySelector('[data-cost="goods"]')
+ if(e.target.id==='fx'&&goods.dataset.converted)goods.value=''
+ if(e.target===goods)delete goods.dataset.converted
+ if(e.target.id==='convert'&&!el('convert').disabled){
+ goods.value=(rate*row.costCNY).toFixed(2)
+ goods.dataset.converted='1'
+ }
+ const offer={sku:row?.sku||'临时测算',currency:'BRL'}
+ for(const i of fields)if(i.value!==''||i.validity.badInput)offer[i.dataset.cost]=i.valueAsNumber
+ const result=window.p0Math.profit([offer],[]).items[0]
+ const out=el('margin')
+ out.textContent=result.bad?'待填或核对 '+result.bad.join('、'):(result.profit<0?'单件亏损 ':result.profit===0?'单件保本 ':'单件利润 ')+Math.abs(result.profit).toFixed(2)+' BRL'
+ out.classList.toggle('loss',result.profit<0)
+}
+document.addEventListener('input',trial)
+document.addEventListener('click',e=>{if(e.target.id==='convert')trial(e)})
