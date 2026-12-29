@@ -124,13 +124,14 @@ function audit(input={},context={}){
   }catch{issues.push('主题词表缺失或结构改变')}
   try{
     const f=funnel(op.events,op.checks)
-    Object.assign(stats,f.stats)
+    stats.导入事件=op.events.length
+    if(op.events.length)Object.assign(stats,f.stats)
     items.push(...f.items)
     if(op.events.length)tables.push({name:'去重漏斗',rows:f.rows})
     else issues.push('缺事件导出，无法判断实际转化')
     if(f.items.length)issues.push('人工核对异常事件、币种和实付')
   }catch{issues.push('检查事件与核款输入结构')}
-  const status=!stats.语种||stats.购买===undefined||stats.冲突键||stats.缺键||stats.缺译||stats.待核款?'blocked':issues.length?'review':'ok'
+  const status=!stats.语种||stats.导入事件===undefined||stats.冲突键||stats.缺键||stats.缺译||stats.待核款?'blocked':issues.length?'review':'ok'
   return [{id:10,status,summary:(stats.语种?stats.语种+' 语 '+stats.词条+' 条，冲突键 '+stats.冲突键:'缺词表')+
     (op.events?.length&&stats.购买!==undefined?'，购买 '+stats.购买+' 笔':'，缺漏斗事件'),stats,issues,items,tables}]
 }
