@@ -31,6 +31,7 @@ function show(r){
  const pairs=o=>Object.entries(o||{}).map(([k,v])=>({字段:k,数量:v}))
  return '<div class="detail">'+line('已有',r.reuse)+line('程序',r.action)+line('下一步',r.next)+line('提示',r.issues?.slice(0,6).join(' · '))+line('快照',r.snapshot?new Date(r.snapshot).toLocaleString():'')+
  '<div>'+Object.entries(r.stats||{}).map(([k,v])=>'<span class="stat">'+esc(k)+'<b>'+esc(v)+'</b></span>').join('')+'</div>'+
+ (r.id===3?calculator(r)+part(r,'历史参考',r.history):'')+
  (r.id===6?part(r,'缺测与冲突',r.items.filter(i=>i.incompleteSources?.length||i.conflicts?.length)):'')+
  part(r,'跨报告冲突',r.crossReport)+part(r,'待补规格',r.pending)+part(r,'字段缺口',pairs(r.blocks))+part(r,'待核明细',r.details)+part(r,'报价空表',r.templates)+part(r,'可比组',r.groups)+part(r,({1:'规格分组',6:'全部商品',7:'分镜关联',15:'SKU 候选'})[r.id]||'检查明细',r.items)+'</div>'
 }

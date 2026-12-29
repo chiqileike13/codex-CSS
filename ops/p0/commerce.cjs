@@ -78,6 +78,8 @@ function localMarket() {
             site,
             sku: p.sku,
             name: p.name,
+            costCNY:p.costCNY,
+            listBRL:p.listBRL,
             spec: p.spec,
             material: p.material,
           })
@@ -441,6 +443,11 @@ function audit(input = {}, context = {}) {
     records(input.offers ?? []) && records(skuCatalog)
       ? profit(input.offers ?? [], skuCatalog)
       : row(3, 'blocked', 'offers 或 skuCatalog 必须为对象数组', {})
+  if(records(skuCatalog))offers.history=skuCatalog.filter(r=>clean(r.sku)).map(r=>({
+    report:r.report,sku:clean(r.sku),
+    costCNY:Number.isFinite(r.costCNY)&&r.costCNY>0?r.costCNY:null,
+    listBRL:Number.isFinite(r.listBRL)&&r.listBRL>0?r.listBRL:null
+  }))
   return [grouped, offers, policy(input.policy ?? {}), dedup, sku]
 }
 module.exports = { audit }

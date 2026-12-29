@@ -209,6 +209,7 @@ const files = {
   '/p0.html': 'p0/index.html',
   '/p0.css': 'p0/panel.css',
   '/p0.js': 'p0/panel.js',
+  '/p0-finance.js': 'p0/finance.js',
 }
 function makeServer(report) {
   const p = port + Number(report)
