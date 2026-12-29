@@ -170,8 +170,9 @@ async function creators() {
     })),
   }
 }
-let latestCheck
-async function p0(force) {
+const latestChecks = new Map()
+async function check(priority,force) {
+  const latestCheck=latestChecks.get(priority)
   if (!force && latestCheck && Date.now() - latestCheck.time < 90000)
     return latestCheck.data
   const exec = require('node:util').promisify(
@@ -179,7 +180,7 @@ async function p0(force) {
   )
   const { stdout } = await exec(
     process.execPath,
-    ['--no-warnings', path.join(__dirname, 'p0', 'run.cjs'), '--full'],
+    ['--no-warnings', path.join(__dirname, priority, 'run.cjs'), '--full'],
     {
       encoding: 'utf8',
       cwd: __dirname,
@@ -189,10 +190,10 @@ async function p0(force) {
     },
   )
   const data = JSON.parse(stdout)
-  latestCheck = { data, time: Date.now() }
+  latestChecks.set(priority,{ data, time: Date.now() })
   return data
 }
-const loaders = { market, library, creators, p0 },
+const loaders = { market, library, creators, p0:force=>check('p0',force),p1:force=>check('p1',force) },
   waiting = {}
 let previous
 function getData(k, force) {
@@ -220,6 +221,9 @@ const files = {
   '/p0.css': 'p0/panel.css',
   '/p0.js': 'p0/panel.js',
   '/p0-finance.js': 'p0/finance.js',
+  '/p1.html': 'p0/index.html',
+  '/p1.js':'p1/review.js',
+  '/p1.css':'p1/review.css',
 }
 function makeServer(report) {
   const p = port + Number(report)
@@ -233,7 +237,7 @@ function makeServer(report) {
           'Referrer-Policy': 'no-referrer',
           'Content-Security-Policy': report
             ? "frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
-            : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:17369; media-src http://127.0.0.1:17369; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+            : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:17369; media-src 'self' http://127.0.0.1:17369; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
         })
         res.end(body)
       }
@@ -269,6 +273,14 @@ function makeServer(report) {
         }
         if (u === '/favicon.ico') return send(204, '')
         if (u === '/ping') return send(200, '{"app":"tk-ops"}')
+        const clip=/^\/preview\/([a-f0-9]{64}\.(mp4|jpg))$/.exec(u)
+        if(clip){
+          const {cache,has}=require('./p1/previews.cjs')
+          if(!has(cache,clip[1]))return send(404,'{}')
+          const file=path.join(cache,clip[1])
+          if(fs.statSync(file).size>12*1024*1024)return send(413,'{}')
+          return send(200,fs.readFileSync(file),clip[2]==='mp4'?'video/mp4':'image/jpeg')
+        }
         if (Object.hasOwn(files, u))
           return send(
             200,

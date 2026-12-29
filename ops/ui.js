@@ -190,7 +190,7 @@ function draw() {
     .join('')
   $('nav').insertAdjacentHTML(
     'afterbegin',
-    '<button data-p0="true">' + icon('status') + 'P0 核查</button>',
+    '<button data-p0="true">' + icon('status') + 'P0 核查</button><button data-p1="true">'+icon('test')+'P1 核查</button>',
   )
   const n = keys.filter((k) => d[k]).length
   $('#status').innerHTML =
@@ -959,6 +959,7 @@ document.addEventListener('click', (e) => {
   if (!b) return
   const a = b.dataset
   if (a.p0) return location.assign('/p0.html')
+  if (a.p1) return location.assign('/p1.html')
   if (a.go) return go(a.go)
   if (a.step) {
     pg += +a.step

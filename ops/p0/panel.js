@@ -1,5 +1,15 @@
 'use strict'
 const el = (id) => document.getElementById(id)
+const isP1=location.pathname==='/p1.html'
+const priority=isP1?'P1':'P0'
+if(isP1){
+ document.title='P1 核查 · TK 经营台'
+ el('priority').textContent='P1 核查'
+ el('switch').href='/p0.html'
+ el('switch').textContent='P0 核查'
+ document.querySelector('h1').textContent='经营效果核查'
+ document.querySelector('footer').textContent='本机核查 · 审片选择保存在本浏览器。点击检查项查看现有程序、待办和导出明细。批量补录使用“文档 / TK-P1 / 经营补充.json”。请勿公开导出的业务资料。'
+}
 const names = { all: '全部', blocked: '暂停', review: '待复核', missing: '缺资料', ok: '已通过' }
 const cols = {
   id: '商品 ID',
@@ -68,10 +78,10 @@ const digits = (x) => String(x).padStart(2, '0')
 let data,
   filter = 'all',
   exportsByIndex = [],
-  open = 0
+  open = isP1&&/^#([1-9]|1[0-2])$/.test(location.hash)?Number(location.hash.slice(1)):0
 function save(name, str, type) {
   const a = document.createElement('a')
-  a.download = 'P0-' + name
+  a.download = priority+'-' + name
   a.href = URL.createObjectURL(new Blob([str], { type }))
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
@@ -137,8 +147,10 @@ function show(r) {
       .map(([k, v]) => '<span class="stat">' + esc(k) + '<b>' + esc(v) + '</b></span>')
       .join('') +
     '</div>' +
-    (r.id === 3 ? calculator(r) + part(r, '历史参考', r.history) : '') +
-    (r.id === 6
+    (isP1?window.p1Review.section(r,esc):'')+
+    (isP1?(r.tables||[]).map(t=>part(r,t.name,t.rows)).join(''):'')+
+    (!isP1&&r.id === 3 ? calculator(r) + part(r, '历史参考', r.history) : '') +
+    (!isP1&&r.id === 6
       ? part(
           r,
           '缺测与冲突',
@@ -153,8 +165,8 @@ function show(r) {
     part(r, '可比组', r.groups) +
     part(
       r,
-      { 1: '规格分组', 6: '全部商品', 7: '分镜关联', 15: 'SKU 候选' }[r.id] || '检查明细',
-      r.items,
+      (isP1?{1:'低星线索',2:'核算批次',4:'主力价带',5:'报价核对',6:'开头审片',7:'20 条排期',8:'同款成交',9:'跟进清单',11:'开合审片',12:'发布关联'}:{ 1: '规格分组', 6: '全部商品', 7: '分镜关联', 15: 'SKU 候选' })[r.id] || '检查明细',
+      isP1&&r.id===11?r.items.map(({frames,...row})=>row):r.items,
     ) +
     '</div>'
   )
@@ -219,16 +231,18 @@ function draw() {
             '</div>',
         )
         .join('')
+  if(isP1)window.p1Review.bind(data,open,draw)
 }
 async function load(force = false) {
   el('refresh').disabled = true
   el('refresh').textContent = '核查中…'
   if (data) el('time').textContent = '正在重新核查，当前显示上次结果…'
   try {
-    const res = await fetch('/api/p0' + (force ? '?refresh=1' : ''), { cache: 'no-store' })
+    const res = await fetch('/api/'+priority.toLowerCase() + (force ? '?refresh=1' : ''), { cache: 'no-store' })
     if (!res.ok) throw Error()
     const d = await res.json()
-    if (d.rows.length !== 15) throw Error()
+    if (d.rows.length !== (isP1?12:15)) throw Error()
+    if(isP1)window.p1Review.apply(d)
     data = d
     el('time').textContent =
       new Date(data.at).toLocaleString('zh-CN', { hour12: false }) +
@@ -236,6 +250,7 @@ async function load(force = false) {
       data.mode +
       (data.errors.length ? '  ·  模块异常 ' + data.errors.join('、') : '')
     draw()
+    if(isP1&&open&&!force)document.querySelector('[data-row="'+open+'"]')?.scrollIntoView()
     el('export').disabled = false
   } catch {
     el('time').textContent =
