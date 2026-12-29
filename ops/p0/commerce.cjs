@@ -55,7 +55,7 @@ function market(rows,full,versions=[]){
  if(!id||windows[report]!==site){invalid++;issues.push('第'+(i+1)+'行缺字符串商品 ID 或报告与站点不符');continue}
  const key=JSON.stringify([report,site,id])
  const metrics=report<=3?['sales7','sales28','totalSales']:['salesMonth']
- const record=map.get(key)||{report,site,id,sources:[],conflicts:[],incompleteSources:[]}
+ const record=map.get(key)||{report,site,id,sources:[],conflicts:[],incompleteSources:[],alternatives:{}}
  if(map.has(key))duplicates++
  const source=clean(p.source)||'第'+(i+1)+'行'
  if(!record.sources.includes(source))record.sources.push(source)
@@ -64,9 +64,12 @@ function market(rows,full,versions=[]){
  const isMetric=metrics.includes(k)
  const v=isMetric?(Number.isSafeInteger(p[k])&&p[k]>=0?p[k]:null):normalize(p[k])||null
  if(v===null&&isMetric)fields.push(k)
- if(record.conflicts.includes(k))continue
+ if(record.conflicts.includes(k)){
+ if(v!==null&&!record.alternatives[k].includes(v))record.alternatives[k].push(v)
+ continue
+ }
  if(v!==null&&record[k]!=null&&v!==record[k]){
- record.conflicts.push(k); record[k]=null
+ record.conflicts.push(k);record.alternatives[k]=[record[k],v];record[k]=null
  }else record[k]??=v
  }
  if(fields.length)record.incompleteSources.push({source,fields})
@@ -92,6 +95,7 @@ const expenses={goods:'货品',logistics:'物流',commission:'佣金',ads:'广�
 const cents=x=>finite(x)&&Number.isSafeInteger(Math.round(x*100))&&Math.abs(Math.round(x*100)-x*100)<1e-6?Math.round(x*100):null
 function profit(offers,catalog){
  const issues=[],items=[]
+ const templates=unique(catalog.map(c=>clean(c.sku)).filter(Boolean)).sort().map(sku=>({sku,currency:'',price:null,goods:null,logistics:null,commission:null,ads:null,samples:null,afterSales:null}))
  let losses=0,pending=0
  for(const o of offers){
  const sku=clean(o.sku),currency=clean(o.currency).toUpperCase(),bad=[]
@@ -113,7 +117,9 @@ function profit(offers,catalog){
  items.push({sku,currency,price:o.price,profit:net/100,breakEven:cost/100,alreadyDeducted:deducted})
  if(net<0){losses++;issues.push(sku+' 活动亏损 '+(-net/100)+' '+currency)}
  }
- return row(3,!items.length?'missing':pending||losses?'review':'ok',items.length?'试算 '+(items.length-pending)+' 款，亏损 '+losses+'，未算 '+pending:'待填活动价与同币单件成本，未套用演示折扣',{财务SKU数:unique(catalog.map(c=>c.sku)).length,试算:items.length-pending,亏损:losses,待补:pending},issues,items)
+ const result=row(3,!items.length?'missing':pending||losses?'review':'ok',items.length?'试算 '+(items.length-pending)+' 款，亏损 '+losses+'，未算 '+pending:'待填活动价与同币单件成本，未套用演示折扣',{财务SKU数:templates.length,试算:items.length-pending,亏损:losses,待补:pending},issues,items)
+ result.templates=templates
+ return result
 }
 function policy(p={}){
  const ad=p.adTarget===undefined?20:p.adTarget,sample=p.sampleTargetPct===undefined?5:p.sampleTargetPct
@@ -143,7 +149,7 @@ function ladderKey(p){
 }
 function skuCheck(products,mappings,catalog){
  const items=[],issues=[],bindings=new Map(),master=new Map()
- let unresolved=0,proposed=0,conflicts=0
+ let unresolved=0,proposed=0,conflicts=0,unlinked=0
  for(const p of products){
  const id=clean(p.id)
  if(!id||master.has(id)){issues.push('主档 ID 为空或重复 '+id);conflicts++;master.set(id,null)}
@@ -160,12 +166,19 @@ function skuCheck(products,mappings,catalog){
  else group.push({product,sku,site,item,variant})
  bindings.set(key,group)
  }
+ const byProduct=new Map()
+ for(const group of bindings.values())for(const link of group){
+ if(!byProduct.has(link.product))byProduct.set(link.product,[])
+ byProduct.get(link.product).push(link)
+ }
  for(const p of products){
  const id=clean(p.id),sku=clean(p.sku),fingerprint=ladderKey(p)
  const hits=fingerprint?catalog.filter(c=>c.report===3&&c.site==='BR'&&(!p.site||p.site===c.site)&&clean(c.sku)&&ladderKey(c)===fingerprint):[]
  const options=unique(hits.map(c=>c.sku))
  const candidate=options.length===1?options[0]:null
- const links=[...bindings.values()].flat().filter(x=>x.product===id)
+ const links=byProduct.get(id)||[]
+ if(!links.length)unlinked++
+ if(unique(links.map(x=>x.sku)).length>1){issues.push(id+' 对应多个 SKU');conflicts++}
  if(candidate&&[sku,...links.map(x=>x.sku)].some(x=>x&&x!==candidate)){
  issues.push(id+' 与报告 3 规格候选不一致');conflicts++
  }
@@ -174,8 +187,8 @@ function skuCheck(products,mappings,catalog){
  if(candidate)proposed++
  items.push({product:id,title:p.title,candidate,site:candidate?'BR':null,evidence:candidate?'报告 3 · financeV318.products · '+fingerprint:null,options,links})
  }
- const stats={主档:products.length,缺SKU:unresolved,唯一候选:proposed,映射: mappings.length,冲突:conflicts}
- return row(15,!products.length?'missing':conflicts||unresolved||!mappings.length?'review':'ok','缺 SKU '+unresolved+'，唯一候选 '+proposed+'，映射冲突 '+conflicts+(mappings.length?'':'，待核站点商品 ID'),stats,issues,items)
+ const stats={主档:products.length,缺SKU:unresolved,唯一候选:proposed,映射:mappings.length,未关联主档:unlinked,冲突:conflicts}
+ return row(15,!products.length?'missing':conflicts||unresolved||unlinked?'review':'ok','缺 SKU '+unresolved+'，唯一候选 '+proposed+'，映射冲突 '+conflicts+(unlinked?'，待核站点商品 ID':''),stats,issues,items)
 }
 function audit(input={},context={}){
  const errors=[]

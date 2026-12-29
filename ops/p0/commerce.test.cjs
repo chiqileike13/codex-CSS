@@ -62,3 +62,9 @@ test('变体允许同商品不同 SKU，冲突、数字 ID、与主档不符拦�
 test('空批次不可报告完成',()=>{
  for(const r of audit({marketRows:[],products:[]}))assert.notEqual(r.status,'ok')
 })
+test('预填只保留去重 SKU，无演示价格及采购成本',()=>{
+ const skuCatalog=[{sku:'S',price:100,costCNY:30,goods:20},{sku:'S',price:8}]
+ const r=check(3,{skuCatalog})
+ assert.deepEqual(r.templates,[{sku:'S',currency:'',price:null,goods:null,logistics:null,commission:null,ads:null,samples:null,afterSales:null}])
+ assert.equal(r.status,'missing')
+})
