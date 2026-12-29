@@ -170,7 +170,19 @@ async function creators() {
     })),
   }
 }
-const loaders = { market, library, creators },
+let latestCheck
+async function p0(force) {
+  if (!force && latestCheck && Date.now() - latestCheck.time < 90000)
+    return latestCheck.data
+  const exec = require('node:util').promisify(require('node:child_process').execFile)
+  const {stdout} = await exec(process.execPath, ['--no-warnings',path.join(__dirname,'p0','run.cjs'),'--full'],{
+    encoding:'utf8',cwd:__dirname,windowsHide:true,maxBuffer:64*1024*1024,timeout:90000
+  })
+  const data=JSON.parse(stdout)
+  latestCheck={data,time:Date.now()}
+  return data
+}
+const loaders = { market, library, creators, p0 },
   waiting = {}
 let previous
 function getData(k, force) {
@@ -182,7 +194,7 @@ function getData(k, force) {
   )
     return previous
   return (waiting[k] ??= Promise.resolve()
-    .then(loaders[k])
+    .then(() => loaders[k](force))
     .then((x) => {
       if (k === 'creators') previous = x
       return x
@@ -194,6 +206,9 @@ const files = {
   '/index.html': 'index.html',
   '/ui.js': 'ui.js',
   '/ui.css': 'ui.css',
+  '/p0.html': 'p0/index.html',
+  '/p0.css': 'p0/panel.css',
+  '/p0.js': 'p0/panel.js',
 }
 function makeServer(report) {
   const p = port + Number(report)

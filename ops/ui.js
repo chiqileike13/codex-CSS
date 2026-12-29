@@ -188,6 +188,7 @@ function draw() {
             : '') + nav(k, i),
     )
     .join('')
+  $('nav').insertAdjacentHTML('afterbegin','<button data-p0="true">'+icon('status')+'P0 核查</button>')
   const n = keys.filter((k) => d[k]).length
   $('#status').innerHTML =
     icon('status') +
@@ -954,6 +955,7 @@ document.addEventListener('click', (e) => {
   }
   if (!b) return
   const a = b.dataset
+  if (a.p0) return location.assign('/p0.html')
   if (a.go) return go(a.go)
   if (a.step) {
     pg += +a.step
