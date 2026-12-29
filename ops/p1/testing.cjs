@@ -126,7 +126,8 @@ function applyOpenings(rows, openings, errors) {
     return 0
   }
   const slots = new Map(rows.map((r) => [r.编号, r]))
-  const seen = new Set(), repeated = new Set()
+  const seen = new Set(),
+    repeated = new Set()
   for (const p of openings) {
     if (seen.has(p?.slot)) repeated.add(p?.slot)
     seen.add(p?.slot)
@@ -135,9 +136,14 @@ function applyOpenings(rows, openings, errors) {
   for (const [i, p] of openings.entries()) {
     const row = slots.get(p?.slot)
     const message = '开场补录第 ' + (i + 1) + ' 条'
-    if (!row || row.SKU !== p.sku || row.卖点编号 !== p.point ||
+    if (
+      !row ||
+      row.SKU !== p.sku ||
+      row.卖点编号 !== p.point ||
       (p.pointTitle !== undefined && row.卖点 !== p.pointTitle) ||
-      row.人群 !== p.audience || row.场景 !== p.scene) {
+      row.人群 !== p.audience ||
+      row.场景 !== p.scene
+    ) {
       errors.push(message + '与当前排期不符')
     } else if (repeated.has(p.slot)) {
       errors.push(message + '编号重复，未采用')
@@ -210,7 +216,7 @@ function plan(t, pick) {
   return result(
     7,
     errors.length ? 'blocked' : 'review',
-    '5 组 × 4 条，原参考 ' + (20-needs-drafts) + '，补录草稿 ' + drafts + '，待拟 ' + needs,
+    '5 组 × 4 条，原参考 ' + (20 - needs - drafts) + '，补录草稿 ' + drafts + '，待拟 ' + needs,
     {
       组合池: pick.pairs.size,
       排期: rows.length,
