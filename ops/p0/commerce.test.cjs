@@ -62,6 +62,32 @@ test('冲突值保留复核，不以最后一条覆盖', () => {
   assert.equal(r.items[0].sales7, null)
   assert.equal(r.stats.冲突, 1)
 })
+test('同站同 ID 三份报告只提示一款，保留独立销量和来源，不混入其他站点', () => {
+  const mx = { ...sample, site: 'MX', report: 23, salesMonth: 10 }
+  const r = check(6, {
+    marketRows: [
+      sample,
+      { ...sample, report: 1, sales7: 8, source: 'two' },
+      { ...sample, report: 22, salesMonth: 6, source: 'three' },
+      mx,
+    ],
+  })
+  assert.equal(r.status, 'review')
+  assert.equal(r.stats.跨报告重复, 1)
+  assert.equal(r.stats.重复, 0)
+  assert.equal(r.stats.去重后, 4)
+  assert.equal(r.stats.站点商品数, 2)
+  assert.deepEqual(r.crossReport[0].reports, [1, 3, 22])
+  assert.deepEqual(
+    r.crossReport[0].records.map((x) => [x.report, x.sales7 ?? x.salesMonth, x.sources[0]]),
+    [
+      [3, 0, 'one'],
+      [1, 8, 'two'],
+      [22, 6, 'three'],
+    ],
+  )
+  assert.equal(check(6, { marketRows: [sample, mx] }).status, 'ok')
+})
 const base = {
   sku: 'S',
   currency: 'BRL',

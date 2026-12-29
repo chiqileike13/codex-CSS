@@ -211,14 +211,37 @@ function market(rows, full, versions = []) {
     samples([...groups.values()]),
   )
   grouped.pending = samples(partial)
+  // 站点 + 商品 ID 用于预警。报告间统计窗口和分类独立，不跨报告合并销量。
+  const byProduct = Map.groupBy(map.values(), (r) => JSON.stringify([r.site, r.id]))
+  const crossReport = []
+  for (const records of byProduct.values()) {
+    if (records.length < 2) continue
+    const { site, id } = records[0]
+    const reports = records.map((r) => r.report).sort((a, b) => a - b)
+    crossReport.push({ site, id, reports, records })
+    issues.push(site + ' ' + id + ' 同时见于报告 ' + reports.join('/') + '，核对分类')
+  }
   const dedup = row(
     6,
-    !rows.length ? 'missing' : invalid || conflicts || missing.length ? 'review' : 'ok',
-    map.size + ' 款，合并 ' + duplicates + ' 条，' + missing.length + ' 款来源缺测',
+    !rows.length
+      ? 'missing'
+      : invalid || conflicts || missing.length || crossReport.length
+        ? 'review'
+        : 'ok',
+    map.size +
+      ' 条，合并 ' +
+      duplicates +
+      ' 条，跨报告重复 ' +
+      crossReport.length +
+      ' 款，' +
+      missing.length +
+      ' 条来源缺测',
     {
       原始: rows.length,
       去重后: map.size,
       重复: duplicates,
+      跨报告重复: crossReport.length,
+      站点商品数: byProduct.size,
       无效: invalid,
       冲突: conflicts,
       来源缺测: missing.length,
@@ -229,6 +252,7 @@ function market(rows, full, versions = []) {
     full ? [...map.values()] : samples(missing),
   )
   dedup.versions = versions
+  dedup.crossReport = samples(crossReport)
   return [grouped, dedup]
 }
 const expenses = {

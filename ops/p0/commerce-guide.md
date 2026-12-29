@@ -21,3 +21,4 @@
 - 广告可选 `sales/spend` 销售额倍数或 `profit/spend` 利润倍数。样品可选 `units` 的 samples ÷ units，或 `sales` 的 sampleCost ÷ sales。同周期、同范围汇总，百分数填 5 即 5%。
 - 自备 `marketRows` 每条填 report、site、id、source、model、size、material、kit。报告 1、3 为 BR，填 sales7、sales28、totalSales。22、23、24 对应 BR、MX、US，填 salesMonth。缺测用 null。
 - 自备主档用 `products`，每条含 id、title、sku。映射的 product 对应主档 id。自备市场行时如需梯具候选，另给 `skuCatalog`，每条含 report、site、sku、name、spec、material。所有 ID 都用字符串。
+- 同站同商品出现在多份报告时，06 的 `crossReport` 逐款提示。各报告销量和来源分开保留，不累计。
