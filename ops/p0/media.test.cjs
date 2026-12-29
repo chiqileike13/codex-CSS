@@ -73,6 +73,9 @@ test('Group only like-for-like tests, keep zero denominators null and hide accou
   assert.equal(result.groups.find(g=>g.rows.length===2).per1000,8);
   assert.equal(result.groups.find(g=>g.traffic==='付费').per1000,null);
   assert.ok(!JSON.stringify(result).includes(basic.account));
+  const full = audit({media:source,mediaPatch:{tests:[basic]}},{full:true}).find(r=>r.id===10);
+  assert.equal(full.groups[0].videos[0].post,basic.post);
+  assert.ok(!JSON.stringify(full).includes(basic.account));
 });
 test('Overlapping intervals quarantine both sides, not independent traffic', () => {
   const result = pick(10,source,{tests:[basic,{...basic,start:'2026-01-07',end:'2026-01-09'},

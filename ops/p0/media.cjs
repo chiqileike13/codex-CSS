@@ -188,7 +188,7 @@ function clips(films, rows) {
 function isDate(s) {
   return /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
 }
-function attribution(m) {
+function attribution(m,full) {
   const versions = index(m.versions), products = index(m.products);
   const posts = new Map(), windows = new Map(), invalid = new Map(), groups = new Map();
   function reject(i,why) { invalid.set(i+1,why); }
@@ -231,7 +231,15 @@ function attribution(m) {
       g.rows.push(i+1); g.plays += t.plays; g.orders += t.orders;
     }
   }
-  const valid = [...groups.values()].map(g => ({...g,per1000:g.plays ? +(1000*g.orders/g.plays).toFixed(4) : null}));
+  const rate = g => g.plays ? +(1000*g.orders/g.plays).toFixed(4) : null;
+  const valid = [...groups.values()].map(g => {
+    const record = {...g,per1000:rate(g)};
+    if (full) record.videos = g.rows.map(row => {
+      const t = m.tests[row-1];
+      return {row,post:t.post,plays:t.plays,orders:t.orders,per1000:rate(t)};
+    });
+    return record;
+  });
   return item(10,!m.tests.length ? 'missing' : invalid.size ? 'blocked' : 'ok',
     '测试 '+m.tests.length+'，可比组 '+valid.length+'，隔离 '+invalid.size,
     {版本:m.versions.length,测试:m.tests.length,可比组:valid.length,隔离:invalid.size},
@@ -255,7 +263,7 @@ function audit(input={},context={}) {
       throw Error('media');
     }
     const m = overlay(data,input.mediaPatch ?? {},input);
-    return [...library(m),trials(m.trials),clips(m.films,m.clips),attribution(m)];
+    return [...library(m),trials(m.trials),clips(m.films,m.clips),attribution(m,context.full)];
   } catch (e) {
     return [2,7,8,9,10].map(id => item(id,'blocked','五库补录格式错误',{},
       [(fields.includes(e.message) ? e.message+' ' : '')+'检查数组、必填 ID 及重复记录']));

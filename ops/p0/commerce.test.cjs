@@ -2,9 +2,12 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { audit } = require('./commerce.cjs')
-test('错误输入阻断所属项，其余项目可正常返回',()=>{
- const r=audit({marketRows:[null],offers:{},mappings:12,products:[],policy:null})
- assert.deepEqual(r.map(x=>x.status),['blocked','blocked','review','blocked','blocked'])
+test('错误输入阻断所属项，其余项目可正常返回', () => {
+  const r = audit({ marketRows: [null], offers: {}, mappings: 12, products: [], policy: null })
+  assert.deepEqual(
+    r.map((x) => x.status),
+    ['blocked', 'blocked', 'review', 'blocked', 'blocked'],
+  )
 })
 const check = (id, data) =>
   audit({ products: [], marketRows: [], ...data }).find((r) => r.id === id)
