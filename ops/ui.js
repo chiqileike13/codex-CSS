@@ -15,7 +15,8 @@ const paths = {
   next: 'M9 6l6 6-6 6',
   arrow: 'M4 12h16m-6-6 6 6-6 6',
   external: 'M13 4h7v7m0-7L10 14M9 5H4v15h15v-5',
-  refresh: 'M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6',
+  refresh:
+    'M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6',
   bell: 'M4 18q2-3 2-8a6 6 0 0 1 12 0q0 5 2 8zM10 21h4',
   menu: 'M3 6h18M3 12h18M3 18h18',
   film: 'M3 4h18v16H3zM10 9l5 3-5 3z',
@@ -55,10 +56,14 @@ const colors = ['#008e7e', '#477ce9', '#8961d9', '#e3922d', '#697b8b'],
 const esc = (v) =>
   String(v ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
   )
 const fmt = (v) => (v == null ? '—' : v.toLocaleString('en-US')),
-  when = (v) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—')
+  when = (v) =>
+    v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—'
 const ori = {
   market: 'https://chiqileike13.github.io/codex-TK/',
   library: 'http://127.0.0.1:17369/',
@@ -85,18 +90,30 @@ const badge = (i, n) =>
   icon(i) +
   '</span>'
 const opt = (v, t, on) =>
-  '<option value="' + esc(v) + '" ' + (on ? 'selected' : '') + '>' + esc(t) + '</option>'
+  '<option value="' +
+  esc(v) +
+  '" ' +
+  (on ? 'selected' : '') +
+  '>' +
+  esc(t) +
+  '</option>'
 const table = (hs, rows) =>
   '<div class="table"><table><thead><tr>' +
   hs.map((s) => '<th>' + s + '</th>').join('') +
   '</tr></thead><tbody>' +
-  rows.map((c) => '<tr>' + c.map((s) => '<td>' + s + '</td>').join('') + '</tr>').join('') +
+  rows
+    .map((c) => '<tr>' + c.map((s) => '<td>' + s + '</td>').join('') + '</tr>')
+    .join('') +
   '</tbody></table></div>'
-const title = (a, b = '') => '<div class="title"><h2>' + a + '</h2>' + b + '</div>'
+const title = (a, b = '') =>
+  '<div class="title"><h2>' + a + '</h2>' + b + '</div>'
 const empty = (t) => '<div class="empty">' + t + '</div>'
 const ext = (k) => link(ori[k], k === 'market' ? '线上目录' : '打开原面板')
-const src = (p) => 'http://127.0.0.1:17369/media/' + p.split('/').map(encodeURIComponent).join('/')
-const img = (p) => (p ? '<img loading="lazy" alt="" src="' + esc(src(p)) + '">' : '')
+const src = (p) =>
+  'http://127.0.0.1:17369/media/' +
+  p.split('/').map(encodeURIComponent).join('/')
+const img = (p) =>
+  p ? '<img loading="lazy" alt="" src="' + esc(src(p)) + '">' : ''
 let d = {},
   page = 'home',
   sub = '',
@@ -139,7 +156,8 @@ function go(k) {
 function route() {
   ;[page, sub = ''] = location.hash.slice(1).split('/')
   if (!Object.hasOwn(names, page)) page = 'home'
-  if (page === 'library' && !Object.hasOwn(tabs, sub) && sub !== 'missing') sub = 'products'
+  if (page === 'library' && !Object.hasOwn(tabs, sub) && sub !== 'missing')
+    sub = 'products'
   pg = 0
   query = ''
   report = ''
@@ -150,16 +168,24 @@ window.onhashchange = route
 $('#menu').innerHTML = icon('menu')
 $('#reload').innerHTML = icon('refresh')
 $('#tasks').innerHTML = icon('bell', 21)
-$('#find').innerHTML = icon('search', 16) + '搜索商品、素材、达人<kbd>Ctrl K</kbd>'
+$('#find').innerHTML =
+  icon('search', 16) + '搜索商品、素材、达人<kbd>Ctrl K</kbd>'
 const nav = (k, i) =>
-  button(k, icon(k) + names[k] + (i > 3 ? '<em>原型</em>' : ''), page === k ? 'active' : '')
+  button(
+    k,
+    icon(k) + names[k] + (i > 3 ? '<em>原型</em>' : ''),
+    page === k ? 'active' : '',
+  )
 function draw() {
   $('nav').innerHTML = Object.keys(names)
     .slice(0, 7)
     .map(
       (k, i) =>
-        (i === 1 ? '<small>业务管理</small>' : i === 4 ? '<small>运营工具</small>' : '') +
-        nav(k, i),
+        (i === 1
+          ? '<small>业务管理</small>'
+          : i === 4
+            ? '<small>运营工具</small>'
+            : '') + nav(k, i),
     )
     .join('')
   $('nav').insertAdjacentHTML(
@@ -168,8 +194,13 @@ function draw() {
   )
   const n = keys.filter((k) => d[k]).length
   $('#status').innerHTML =
-    icon('status') + '数据连接 ' + n + '/3 ' + dot(n === 3 ? colors[0] : colors[3])
-  $('#crumb').innerHTML = '<span>工作空间</span>' + icon('next', 14) + '<b>' + names[page] + '</b>'
+    icon('status') +
+    '数据连接 ' +
+    n +
+    '/3 ' +
+    dot(n === 3 ? colors[0] : colors[3])
+  $('#crumb').innerHTML =
+    '<span>工作空间</span>' + icon('next', 14) + '<b>' + names[page] + '</b>'
   let back = keys.includes(page)
     ? ext(page)
     : page === 'home'
@@ -202,7 +233,11 @@ function draw() {
   if (keys.includes(page) && !d[page])
     return ($('#body').innerHTML =
       '<div class="card">' +
-      empty(loading ? '正在读取本地数据…' : '数据源未连接，请到「数据连接」检查服务。') +
+      empty(
+        loading
+          ? '正在读取本地数据…'
+          : '数据源未连接，请到「数据连接」检查服务。',
+      ) +
       '</div>')
   if (page === 'home') home()
   else if (keys.includes(page)) list()
@@ -224,7 +259,8 @@ async function reload(force = false) {
       } catch {
         delete d[k]
       }
-      if (page === 'home' || page === 'status' || (page === k && !$('#q'))) draw()
+      if (page === 'home' || page === 'status' || (page === k && !$('#q')))
+        draw()
     }),
   )
   loading = false
@@ -260,7 +296,13 @@ function metrics() {
         b ? '成片 ' + b.films.length + ' 条' : '',
         'film',
       ],
-      ['creators', '达人档案', c?.total, c ? '待审核 ' + c.stages[0].n + ' 人' : '', 'creators'],
+      [
+        'creators',
+        '达人档案',
+        c?.total,
+        c ? '待审核 ' + c.stages[0].n + ' 人' : '',
+        'creators',
+      ],
     ]
       .map(([k, t, v, s, i], n) =>
         button(
@@ -302,7 +344,13 @@ function todos() {
         'stock',
         1,
       ],
-      ['library/tests', '核对发布测试', b.tests.length + ' 条已保存测试 · 检查版本关联', 'test', 2],
+      [
+        'library/tests',
+        '核对发布测试',
+        b.tests.length + ' 条已保存测试 · 检查版本关联',
+        'test',
+        2,
+      ],
     )
   if (d.market)
     tasks.push([
@@ -316,7 +364,13 @@ function todos() {
     .map(([k, t, s, i, n]) =>
       button(
         k,
-        badge(i, n) + '<span>' + t + '<small>' + s + '</small></span>' + icon('next', 16),
+        badge(i, n) +
+          '<span>' +
+          t +
+          '<small>' +
+          s +
+          '</small></span>' +
+          icon('next', 16),
         'task',
       ),
     )
@@ -340,7 +394,9 @@ function home() {
     title('市场报告', button('market', '全部报告 ' + icon('next', 14))) +
     (a
       ? marketTable(
-          [22, 23, 24, 1, 3].map((i) => a.reports.find((r) => r.id === i)).filter(Boolean),
+          [22, 23, 24, 1, 3]
+            .map((i) => a.reports.find((r) => r.id === i))
+            .filter(Boolean),
         )
       : '') +
     '</section><section class="card">' +
@@ -383,7 +439,10 @@ function home() {
       '</b><small>内容条目</small></div></div><div class="rlist">' +
       list
         .map((k, i) =>
-          button('library/' + k, dot(colors[i]) + tabs[k] + '<b>' + fmt(b[k].length) + '</b>'),
+          button(
+            'library/' + k,
+            dot(colors[i]) + tabs[k] + '<b>' + fmt(b[k].length) + '</b>',
+          ),
         )
         .join('') +
       '</div>'
@@ -396,7 +455,9 @@ function chart() {
   if (!a) return (box.innerHTML = empty(loading ? '读取中…' : '市场数据未连接'))
   const sites = ['BR', 'MX', 'US'],
     labels = ['巴西', '墨西哥', '美国'],
-    months = [...new Set(Object.values(a).flatMap((o) => Object.keys(o)))].sort().slice(-range),
+    months = [...new Set(Object.values(a).flatMap((o) => Object.keys(o)))]
+      .sort()
+      .slice(-range),
     n = months.length
   if (!n) return (box.innerHTML = empty('暂无上架日期'))
   const values = sites.map((k) => months.map((m) => a[k]?.[m] || 0)),
@@ -421,7 +482,12 @@ function chart() {
   }
   months.forEach((m, i) => {
     if (w > 420 || i % 2 === 0 || n === 6)
-      svg += '<text x="' + x(i) + '" y="207" text-anchor="middle">' + +m.slice(-2) + '月</text>'
+      svg +=
+        '<text x="' +
+        x(i) +
+        '" y="207" text-anchor="middle">' +
+        +m.slice(-2) +
+        '月</text>'
   })
   values.forEach((v, j) => {
     if (hide.has(j)) return
@@ -505,14 +571,21 @@ function chart() {
       0,
       Math.min(
         n - 1,
-        Math.round(((e.clientX - plot.getBoundingClientRect().left - 36) / (w - 55)) * (n - 1)),
+        Math.round(
+          ((e.clientX - plot.getBoundingClientRect().left - 36) / (w - 55)) *
+            (n - 1),
+        ),
       ),
     )
     tip.hidden = false
     tip.style.left = Math.min(w - 125, x(i) + 8) + 'px'
     tip.innerHTML =
       months[i] +
-      labels.map((l, j) => (hide.has(j) ? '' : '<br>' + l + '　' + fmt(values[j][i]))).join('')
+      labels
+        .map((l, j) =>
+          hide.has(j) ? '' : '<br>' + l + '　' + fmt(values[j][i]),
+        )
+        .join('')
   }
   plot.onpointerleave = () => (tip.hidden = true)
 }
@@ -568,11 +641,15 @@ function list() {
       ['', '全部 ' + d.creators.total],
       ...d.creators.stages.map((s, i) => [String(i), s.label + ' ' + s.n]),
     ]
-    intro = '巴西站 · 同一达人可处于多个商品阶段，人数不累加。快照 ' + when(d.creators.at)
+    intro =
+      '巴西站 · 同一达人可处于多个商品阶段，人数不累加。快照 ' +
+      when(d.creators.at)
   }
   $('#body').innerHTML =
     '<div class="tabs">' +
-    a.map(([k, t]) => button(page + '/' + k, t, k === sub ? 'active' : '')).join('') +
+    a
+      .map(([k, t]) => button(page + '/' + k, t, k === sub ? 'active' : ''))
+      .join('') +
     '</div><div class="toolbar">' +
     select +
     '<input id="q" placeholder="输入关键词筛选" aria-label="筛选记录" value="' +
@@ -625,13 +702,12 @@ function result() {
     rows = by(d.market.reports, ['title', 'group', 'site'])
     render = marketTable
   } else if (page === 'library') {
-    rows = by(sub === 'missing' ? d.library.products.filter((r) => !r.sku) : d.library[sub] || [], [
-      'title',
-      'group',
-      'sku',
-      'id',
-      'note',
-    ])
+    rows = by(
+      sub === 'missing'
+        ? d.library.products.filter((r) => !r.sku)
+        : d.library[sub] || [],
+      ['title', 'group', 'sku', 'id', 'note'],
+    )
     render = (t) =>
       '<div class="gallery">' +
       t
@@ -661,7 +737,9 @@ function result() {
         ['达人账号', '样品阶段', '粉丝', '跟踪项', '已录前三作品'],
         t.map((p) => [
           '@' + esc(p.name),
-          p.stages.map((s) => '<span class="tag">' + esc(s) + '</span>').join(' ') || '—',
+          p.stages
+            .map((s) => '<span class="tag">' + esc(s) + '</span>')
+            .join(' ') || '—',
           fmt(p.fans),
           fmt(p.tracks),
           fmt(p.works),
@@ -675,7 +753,9 @@ function result() {
     '<section class="' +
     (page === 'library' ? '' : 'card') +
     '">' +
-    (rows.length ? render(items) : empty(query ? '没有匹配的记录' : '当前尚无记录')) +
+    (rows.length
+      ? render(items)
+      : empty(query ? '没有匹配的记录' : '当前尚无记录')) +
     '<div class="line pager"><small>共 ' +
     fmt(rows.length) +
     ' 条</small><div class="row"><button data-step="-1" ' +
@@ -693,10 +773,16 @@ function showItem(x) {
     esc(x.title),
     '<div class="stack">' +
       (x.file?.toLowerCase().endsWith('.mp4')
-        ? '<video src="' + esc(src(x.file)) + '" controls playsinline preload="metadata"></video>'
+        ? '<video src="' +
+          esc(src(x.file)) +
+          '" controls playsinline preload="metadata"></video>'
         : img(x.poster)) +
       '<p>' +
-      esc([x.group, x.sku, x.sec ? x.sec + ' 秒' : ''].filter(Boolean).join(' · ')) +
+      esc(
+        [x.group, x.sku, x.sec ? x.sec + ' 秒' : '']
+          .filter(Boolean)
+          .join(' · '),
+      ) +
       '</p><p class="muted">' +
       esc(x.note) +
       '</p>' +
@@ -753,7 +839,10 @@ function proto() {
       [10000, 20, 4000, 12],
       '千播订单 · A / B',
       ([p, c, f, a]) => [
-        [p ? ((1000 * c) / p).toFixed(2) : '—', f ? ((1000 * a) / f).toFixed(2) : '—'].join(' / '),
+        [
+          p ? ((1000 * c) / p).toFixed(2) : '—',
+          f ? ((1000 * a) / f).toFixed(2) : '—',
+        ].join(' / '),
         '同款、同账号、同流量、同归因窗口下比较，零播放不计算。',
       ],
     ],
@@ -763,7 +852,11 @@ function proto() {
       '可售天数',
       ([p, c, f, a]) => [
         c ? ((7 * p) / c).toFixed(1) : '—',
-        c ? ((7 * p) / c < f + a ? '建议核查补货' : '可覆盖补货周期') : '销量不足，待核查',
+        c
+          ? (7 * p) / c < f + a
+            ? '建议核查补货'
+            : '可覆盖补货周期'
+          : '销量不足，待核查',
       ],
     ],
   }
