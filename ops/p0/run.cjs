@@ -58,13 +58,16 @@ function loadInput(file, automatic) {
   return data
 }
 async function run(input = {}, mode = '程序调用', modules = groups) {
+  return auditGroups(groups,catalog,input,mode,name=>modules===groups?require('./'+name+'.cjs'):modules[name])
+}
+async function auditGroups(groups,catalog,input,mode,resolveWorker){
   const rows = [],
     errors = []
   await Promise.all(
     Object.entries(groups).map(async ([name, ids]) => {
       let out = []
       try {
-        const worker = modules === groups ? require('./' + name + '.cjs') : modules[name]
+        const worker = resolveWorker(name)
         out = await worker.audit(input, { full: true })
         if (!Array.isArray(out)) throw Error()
       } catch {
@@ -144,4 +147,4 @@ if (require.main === module)
     console.error('P0 检查失败。请核对 JSON、参数、目录权限和输出文件是否已存在。')
     process.exitCode = 1
   })
-module.exports = { run, loadInput, initialize, template }
+module.exports = { run, loadInput, initialize, template, auditGroups }

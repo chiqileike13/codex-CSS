@@ -8,6 +8,8 @@
 
 要换款，填 `sku`、`point`（卖点编号）。也可同时填 5 组不同的 `pairs`，每组含 `audience` 和 `scene`。复测给 `base` 加一个新值，只允许 `opening`、`audience`、`scene` 三选一，变更两项会被标出。
 
+`testing.openings` 只补空位。每条填 `slot`（如 01C）、`sku`、`point`、`pointTitle`（卖点原名）、`audience`、`scene` 和 `opening`（前三秒画面）。排期不匹配、编号重复或已有参考时，保留原文并提示核对。换款、重排或卖点改名后，请核对草稿是否仍适用。重跑只读本地草稿，不调用模型。拍摄前静音确认前三秒能看懂动作和结果。
+
 ## 12 · 先录 1 款、2 条真实发布
 
 候选只说明成片文件和文稿存在，名称与卖点相符。人工确认款式、脚本版本、实际素材和发布 ID。每个平台、账号、视频、流量、统计期、归因口径填一条发布记录。账号、店铺用稳定代号。所有 ID 用字符串。
@@ -17,7 +19,7 @@
 ```json
 {
   "testing": {
-    "sku": "", "point": "", "pairs": [],
+    "sku": "", "point": "", "pairs": [], "openings": [],
     "retests": [{"base":"01A","opening":"改为手部特写"}],
     "highPlays": 1000, "lowPer1000": 1,
     "releases": [{

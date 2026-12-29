@@ -96,6 +96,44 @@ test('Template is inert, same product and point across all 20 slots', () => {
   assert.equal(reg.stats.补录有效, 0)
   assert.equal(reg.status, 'review')
 })
+test('Drafts bind to the full plan and never replace the original references', () => {
+  const originalPlan = run()[0]
+  const openings = originalPlan.items.filter(x=>!x.开场参考).map(r=>({
+    slot:r.编号, sku:r.SKU, point:r.卖点编号, pointTitle:r.卖点, audience:r.人群, scene:r.场景, opening:'草稿'+r.编号
+  }))
+  const [plan] = run({openings})
+  assert.equal(plan.status,'review')
+  assert.equal(plan.stats.已有开场,10)
+  assert.equal(plan.stats.补录草稿,10)
+  assert.equal(plan.stats.待拟开场,0)
+  assert.ok(plan.items.every(x=>x.开场参考))
+  assert.deepEqual(plan,run({openings:[...openings].reverse()})[0])
+  assert.deepEqual(plan.items.filter(x=>!x.来源.includes('补录')),originalPlan.items.filter(x=>x.开场参考))
+  const stale = [...openings, {...openings[0],slot:'01A'}]
+  const [conflict]=run({openings:stale})
+  assert.equal(conflict.status,'blocked')
+  assert.deepEqual(conflict.items[0],originalPlan.items[0])
+  const [again] = run({openings,retests:[{base:'01C',opening:'复测'}]})
+  assert.equal(again.stats.复测,1)
+  assert.deepEqual(run()[0],originalPlan)
+})
+test('Changed context, duplicate slot and invalid patch never attach a stale draft',()=>{
+  const draft={slot:'01C',sku:'S',point:'m',pointTitle:'透明支架',audience:'人群1',scene:'场景1',opening:'测试开场'}
+  for(const field of Object.keys(draft)){
+    const [plan]=run({openings:[{...draft,[field]:field==='opening'?'':'不匹配'}]})
+    assert.equal(plan.status,'blocked')
+    assert.equal(plan.stats.补录草稿,0)
+  }
+  for(const openings of [[draft,draft],[null],{draft},null]) {
+    const [plan]=run({openings})
+    assert.equal(plan.status,'blocked')
+    assert.equal(plan.stats.补录草稿,0)
+  }
+  const pairs = [...Array(5)].map((_,i)=>({audience:'人群'+(i+1),scene:'场景'+(i+1)}))
+  const [changed]=run({sku:'S',point:'m',pairs:pairs.reverse(),openings:[draft]})
+  assert.equal(changed.stats.已有开场,10)
+  assert.equal(changed.stats.补录草稿,0)
+})
 test('Retest only allows a single nonempty change on a known baseline', () => {
   const [x] = run({
     retests: [
