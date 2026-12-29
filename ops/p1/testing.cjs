@@ -107,7 +107,7 @@ const label = s => text(s).toLowerCase().replace(/\s|色|壳/g,'').replaceAll('�
 function candidatePair(d,pick) {
   if(!pick) return []
   const product=d.products.find(p=>p.sku===pick.sku)
-  if(!product || !label(product.title)) return []
+  if(!product || !label(product.title) || d.products.filter(p=>label(p.title)===label(product.title)).length!==1) return []
   const matches=d.films.filter(f=>f.local && f.script && f.scriptKind==='成片文稿' &&
     label(f.product)===label(product.title) && text(f.language) &&
     [...text(f.feature)].some((_,i)=>i+1<f.feature.length && pick.title.includes(f.feature.slice(i,i+2))))
@@ -132,8 +132,11 @@ function reconcile(t,d) {
     if(seen.has(fingerprint)){repeated++;continue}
     seen.add(fingerprint)
     const v=versions.get(r.version)
+    const film=films.get(r.film)
+    const matching=d.products.filter(p=>text(p.sku) && label(p.title) && label(p.title)===label(film?.product))
     if(!films.get(r.film)?.local || !['sku','version','shop','post','account','platform','traffic','attr'].every(k=>text(r[k]) && r[k]===text(r[k])) ||
       r.scriptOk!==true || r.assetsOk!==true || r.ordersComplete!==true ||
+      (matching.length===1 && matching[0].sku!==r.sku) ||
       (v && ((v.film && v.film!==r.film) || (text(v.sku)||text(products.get(v.product)?.sku))!==r.sku))) {
       issues.push({行:i+1,来源:'发布',原因:'查成片、版本、SKU、脚本素材签核及订单完整性'})
       continue
@@ -183,7 +186,7 @@ function reconcile(t,d) {
 
 function diagnostic(t,{measured,issues}) {
   const active=Number.isSafeInteger(t.highPlays)&&t.highPlays>0 && Number.isFinite(t.lowPer1000)&&t.lowPer1000>=0
-  const totals=new Map(), rows=[]
+  const totals=new Map(), rows=[], incomplete=new Set()
   let flagged=0
   for(const x of measured) {
     const low=active && x.plays>=t.highPlays && x.per1000!==null && 1000*x.orders/x.plays<=t.lowPer1000
@@ -193,16 +196,22 @@ function diagnostic(t,{measured,issues}) {
       三秒留存率:Number.isFinite(x.r3)&&x.r3>=0&&x.r3<=100?x.r3:null,
       商品点击率:x.plays && Number.isSafeInteger(x.clicks)&&x.clicks>=0?+(100*x.clicks/x.plays).toFixed(2):null,
       提示:!x.plays?'零播放':!active?'待设阈值':low?'高播放低成交，复核留存及点击':'未触发'})
-    if(!Number.isFinite(x.profit)||!/^[A-Z]{3}$/.test(x.currency)||!text(x.profitRule)) continue
+    if(!Number.isFinite(x.profit)||!/^[A-Z]{3}$/.test(x.currency)||!text(x.profitRule)) {
+      incomplete.add(key(base,x.sku))
+      continue
+    }
     const group={...base,币种:x.currency,利润口径:x.profitRule}, id=key(group)
     if(!totals.has(id)) totals.set(id,new Map())
     const m=totals.get(id)
-    const z=m.get(x.sku)||{...group,SKU:x.sku,贡献利润:0,记录数:0}
+    const z=m.get(x.sku)||{...group,SKU:x.sku,贡献利润:0,记录数:0,scope:key(base,x.sku)}
     z.贡献利润+=x.profit;z.记录数++;m.set(x.sku,z)
   }
   const comparison=[]
-  for(const m of totals.values()) if(m.size>=2)
-    comparison.push(...[...m.values()].sort((a,b)=>b.贡献利润-a.贡献利润).map(x=>({...x,贡献利润:+x.贡献利润.toFixed(2)})))
+  for(const m of totals.values()) {
+    const comparable=[...m.values()].filter(x=>!incomplete.has(x.scope))
+    if(comparable.length>=2)
+      comparison.push(...comparable.sort((a,b)=>b.贡献利润-a.贡献利润).map(({scope,...x})=>({...x,贡献利润:+x.贡献利润.toFixed(2)})))
+  }
   return result(8,issues.length?'blocked':!rows.length?'missing':flagged||!active?'review':'ok',
     rows.length?'有效记录 '+rows.length+'，'+(active?'触发复核 '+flagged:'待设高低阈值'):'暂无有效发布测试',
     {有效记录:rows.length,零播放:rows.filter(x=>!x.播放).length,高播低转:flagged,可比利润行:comparison.length},

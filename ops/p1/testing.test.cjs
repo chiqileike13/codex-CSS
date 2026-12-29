@@ -77,6 +77,7 @@ test('Same order with conflicting attribution, duplicate windows or unconfirmed 
     {releases:[{...a,assetsOk:false}]},
     {releases:[{...a,ordersComplete:false}]},
     {releases:[{...a,film:'missing'}]},
+    {releases:[{...a,sku:'T'}]},
     {releases:[a],orders:[{...order,day:'2026-01-08'}]},
     {releases:[a],orders:[{...order,order:123}]}
   ]){
@@ -95,6 +96,7 @@ test('Cross product requires matched currency, traffic, owner, attribution and p
   assert.deepEqual(run({releases:[a,c]})[1].tables[0].rows.map(x=>x.贡献利润),[10,-10])
   for(const patch of [{currency:'MXN'},{traffic:'付费'},{owner:'达人'},{profitRule:'r2'},{attr:'1d'},{start:'2026-01-02'}])
     assert.equal(run({releases:[a,{...c,...patch}]})[1].stats.可比利润行,0)
+  assert.equal(run({releases:[a,c,{...b,profit:null}]})[1].stats.可比利润行,0)
 })
 test('Unknown order totals and malformed input do not pass; source stays byte-identical',()=>{
   assert.equal(run({orders:[null]})[1].status,'blocked')
