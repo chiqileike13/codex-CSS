@@ -171,6 +171,17 @@ async function creators() {
   }
 }
 const latestChecks = new Map()
+let preparing
+function updatePreviews(){
+  if(!preparing) {
+    const exec=require('node:util').promisify(require('node:child_process').execFile)
+    preparing=exec(process.execPath,['--no-warnings',path.join(__dirname,'p1','content.cjs'),'--prepare'],{
+      windowsHide:true,timeout:600000,cwd:__dirname,encoding:'utf8'
+    }).then(({stdout})=>{latestChecks.delete('p1');return JSON.parse(stdout)})
+      .finally(()=>{preparing=null})
+  }
+  return preparing
+}
 async function check(priority, force) {
   const latestCheck = latestChecks.get(priority)
   if (!force && latestCheck && Date.now() - latestCheck.time < 90000)
@@ -235,6 +246,9 @@ function makeServer(report) {
   const p = port + Number(report)
   return http
     .createServer(async (req, res) => {
+      const prepare=!report && req.method==='POST' && req.url==='/api/update-previews' &&
+        req.headers.origin==='http://'+host+':'+p && req.headers['x-ops-action']==='prepare' &&
+        req.headers['content-length']==='0' && !req.headers['transfer-encoding']
       const send = (n, body, type = 'application/json') => {
         res.writeHead(n, {
           'Content-Type': type + '; charset=utf-8',
@@ -249,13 +263,14 @@ function makeServer(report) {
       }
       if (
         req.headers.host !== host + ':' + p ||
-        req.method !== 'GET' ||
+        (req.method !== 'GET'&&!prepare) ||
         (req.headers.origin &&
           req.headers.origin !== 'http://' + host + ':' + p)
       )
         return send(403, '{}')
       const u = req.url.split('?')[0]
       try {
+        if(prepare)return send(200,JSON.stringify(await updatePreviews()))
         if (report) {
           const m = /^\/(\d+)\.html$/.exec(
             {

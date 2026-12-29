@@ -3,6 +3,19 @@ const el = (id) => document.getElementById(id)
 const isP1 = location.pathname === '/p1.html'
 const priority = isP1 ? 'P1' : 'P0'
 if (isP1) {
+  el('export').insertAdjacentHTML('beforebegin','<button id="prepare" disabled>更新审片</button>')
+  el('prepare').onclick=async()=>{
+    el('prepare').disabled=true;el('refresh').disabled=true
+    el('time').textContent='只更新新增和变化的审片文件…'
+    try{
+      const res=await fetch('/api/update-previews',{method:'POST',headers:{'X-Ops-Action':'prepare'}})
+      if(!res.ok)throw Error()
+      const v=await res.json()
+      await load(true)
+      el('time').textContent+=' · '+(v.clips?'生成 '+v.clips.created+' 条，复用 '+v.clips.cached+' 条，失败 '+v.clips.failed+' 条':'成片源缺失')+' · 三帧组 '+(v.scenes??'待核')
+    }catch{el('time').textContent='审片未更新，请检查 FFmpeg、Python 和本地源文件。'}
+    finally{el('prepare').disabled=false;el('refresh').disabled=false}
+  }
   document.title = 'P1 核查 · TK 经营台'
   el('priority').textContent = 'P1 核查'
   el('switch').href = '/p0.html'
@@ -276,6 +289,7 @@ function draw() {
   if (isP1) window.p1Review.bind(data, open, draw)
 }
 async function load(force = false) {
+  if(isP1)el('prepare').disabled=true
   el('refresh').disabled = true
   el('refresh').textContent = '核查中…'
   if (data) el('time').textContent = '正在重新核查，当前显示上次结果…'
@@ -302,6 +316,7 @@ async function load(force = false) {
       '核查失败，请检查经营补充.json 和本地服务。' + (data ? '当前为旧结果。' : '')
     if (!data) el('result').innerHTML = '<p class="empty">暂无结果，请重新核查。</p>'
   } finally {
+    if(isP1)el('prepare').disabled=false
     el('refresh').disabled = false
     el('refresh').textContent = '重新核查'
   }

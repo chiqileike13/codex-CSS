@@ -220,8 +220,11 @@ function audit(input = {}, ctx = {}) {
   ]
 }
 async function build() {
-  const clips = await prepare(),
-    scenes = scan(true)
-  return { clips, scenes: scenes.length }
+  const result={}
+  try{result.clips=await prepare()}catch{result.clips=null}
+  try{result.scenes=scan(true).filter(x=>x.frames.length===3&&x.frames.every(f=>f.token)).length}catch{result.scenes=null}
+  if(!result.clips&&result.scenes===null)throw Error('预览源不可读')
+  return result
 }
+if(require.main===module&&process.argv[2]==='--prepare')build().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1})
 module.exports = { audit, build, template, cost, mergeChecks }

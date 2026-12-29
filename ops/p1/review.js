@@ -8,7 +8,7 @@
   function apply(data) {
     for (const r of data.rows.filter((t) => labels[t.id])) {
       if (!baseline.has(r))
-        baseline.set(r, { status: r.status, values: r.items.map((t) => t.人工结论) })
+        baseline.set(r, { status: r.status, summary:r.summary, values: r.items.map((t) => t.人工结论) })
       const start = baseline.get(r)
       let seen = 0,
         failed = 0
@@ -24,6 +24,7 @@
       r.stats.已核 = seen
       r.stats.需改 = failed
       r.status = start.status
+      r.summary = start.summary
       if (seen && r.status !== 'blocked')
         r.status = failed || seen !== r.items.length || r.issues.length ? 'review' : 'ok'
       if (seen) r.summary = '人工已核 ' + seen + ' / ' + r.items.length + '，需改 ' + failed
@@ -62,11 +63,11 @@
         t.frames
           .map(
             (f, i) =>
-              '<figure><img loading="eager" src="/preview/' +
+              '<figure><a target="_blank" rel="noopener" href="/preview/'+esc(f.token)+'"><img loading="eager" src="/preview/' +
               esc(f.token) +
               '" alt="' +
               ['闭合', '半开', '全开'][i] +
-              '"><figcaption>' +
+              '"></a><figcaption>' +
               ['闭合', '半开', '全开'][i] +
               ' · ' +
               esc(f.angle) +
