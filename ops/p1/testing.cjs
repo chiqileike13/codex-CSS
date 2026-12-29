@@ -22,6 +22,7 @@ const template = () => ({
     sku: '',
     point: '',
     pairs: [],
+    openings: [],
     retests: [],
     releases: [],
     orders: [],
@@ -105,10 +106,11 @@ function choices(t, d) {
     const pairs = new Map()
     for (const p of t.pairs) {
       if (!text(p.audience) || !text(p.scene)) return null
-      pairs.set(key(text(p.audience), text(p.scene)), {
+      const id = key(text(p.audience), text(p.scene))
+      pairs.set(id, {
         audience: text(p.audience),
         scene: text(p.scene),
-        leads: [],
+        leads: picked?.pairs.get(id)?.leads ?? [],
       })
     }
     return pairs.size === 5 && t.pairs.length === 5
@@ -116,6 +118,40 @@ function choices(t, d) {
       : null
   }
   return picked
+}
+
+function applyOpenings(rows, openings, errors) {
+  if (!Array.isArray(openings)) {
+    errors.push('开场草稿须为数组')
+    return 0
+  }
+  const slots = new Map(rows.map((r) => [r.编号, r]))
+  const seen = new Set(), repeated = new Set()
+  for (const p of openings) {
+    if (seen.has(p?.slot)) repeated.add(p?.slot)
+    seen.add(p?.slot)
+  }
+  let count = 0
+  for (const [i, p] of openings.entries()) {
+    const row = slots.get(p?.slot)
+    const message = '开场补录第 ' + (i + 1) + ' 条'
+    if (!row || row.SKU !== p.sku || row.卖点编号 !== p.point ||
+      (p.pointTitle !== undefined && row.卖点 !== p.pointTitle) ||
+      row.人群 !== p.audience || row.场景 !== p.scene) {
+      errors.push(message + '与当前排期不符')
+    } else if (repeated.has(p.slot)) {
+      errors.push(message + '编号重复，未采用')
+    } else if (row.开场参考) {
+      errors.push(message + '已有开场参考，未覆盖')
+    } else if (!text(p.opening)) {
+      errors.push(message + '缺少草稿')
+    } else {
+      row.开场参考 = text(p.opening)
+      row.来源 = '补录草稿，待审'
+      count++
+    }
+  }
+  return count
 }
 
 function plan(t, pick) {
@@ -145,6 +181,7 @@ function plan(t, pick) {
       })
     }
   }
+  const drafts = applyOpenings(rows, t.openings === undefined ? [] : t.openings, errors)
   for (const [i, r] of list(t.retests).entries()) {
     const base = rows.find((x) => x.编号 === r.base)
     const change = Object.keys(r).filter((k) => k !== 'base')
@@ -173,11 +210,12 @@ function plan(t, pick) {
   return result(
     7,
     errors.length ? 'blocked' : 'review',
-    '5 组 × 4 条，待拟开场 ' + needs,
+    '5 组 × 4 条，原参考 ' + (20-needs-drafts) + '，补录草稿 ' + drafts + '，待拟 ' + needs,
     {
       组合池: pick.pairs.size,
       排期: rows.length,
-      已有开场: 20 - needs,
+      已有开场: 20 - needs - drafts,
+      补录草稿: drafts,
       待拟开场: needs,
       复测: changes.length,
     },
