@@ -190,7 +190,11 @@ function draw() {
     .join('')
   $('nav').insertAdjacentHTML(
     'afterbegin',
-    '<button data-p0="true">' + icon('status') + 'P0 核查</button><button data-p1="true">'+icon('test')+'P1 核查</button>',
+    '<button data-p0="true">' +
+      icon('status') +
+      'P0 核查</button><button data-p1="true">' +
+      icon('test') +
+      'P1 核查</button>',
   )
   const n = keys.filter((k) => d[k]).length
   $('#status').innerHTML =

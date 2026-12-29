@@ -93,7 +93,8 @@ function choices(t, d) {
     if ((t.sku && t.sku !== sku) || (t.point && t.point !== s.point)) continue
     const group = key(sku, s.point),
       pair = key(s.audience, s.scene)
-    if (!sets.has(group)) sets.set(group, { sku, point: s.point, title: point.title, pairs: new Map() })
+    if (!sets.has(group))
+      sets.set(group, { sku, point: s.point, title: point.title, pairs: new Map() })
     const m = sets.get(group).pairs
     if (!m.has(pair)) m.set(pair, { audience: s.audience, scene: s.scene, leads: [] })
     if (text(s.lead)) m.get(pair).leads.push({ id: s.id, opening: s.lead })
@@ -101,7 +102,11 @@ function choices(t, d) {
   const picked = [...sets.values()].sort((a, b) => b.pairs.size - a.pairs.size)[0]
   if (list(t.pairs).length) {
     const point = points.get(t.point)
-    if (!text(t.sku) || !text(t.point) || (point && text(products.get(point.product)?.sku) !== t.sku))
+    if (
+      !text(t.sku) ||
+      !text(t.point) ||
+      (point && text(products.get(point.product)?.sku) !== t.sku)
+    )
       return null
     const pairs = new Map()
     for (const p of t.pairs) {
@@ -364,7 +369,10 @@ function reconcile(t, d) {
   // Never turn an incomplete or conflicted import into a zero-conversion diagnosis.
   if (!issues.length) tests.push(...releases)
   const p0 = media
-    .audit({ media: { versions: [...versions.values()], products: d.products, tests } }, { full: true })
+    .audit(
+      { media: { versions: [...versions.values()], products: d.products, tests } },
+      { full: true },
+    )
     .find((x) => x.id === 10)
   for (const q of p0.items) issues.push({ 行: q.row, 来源: '五库及补录', 原因: q.reason })
   if (p0.status === 'blocked' && !p0.items.length)
@@ -436,7 +444,13 @@ function diagnostic(t, { measured, issues }) {
       id = key(group)
     if (!totals.has(id)) totals.set(id, new Map())
     const m = totals.get(id)
-    const z = m.get(x.sku) || { ...group, SKU: x.sku, 贡献利润: 0, 记录数: 0, scope: key(base, x.sku) }
+    const z = m.get(x.sku) || {
+      ...group,
+      SKU: x.sku,
+      贡献利润: 0,
+      记录数: 0,
+      scope: key(base, x.sku),
+    }
     z.贡献利润 += x.profit
     z.记录数++
     m.set(x.sku, z)

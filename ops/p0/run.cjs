@@ -58,9 +58,11 @@ function loadInput(file, automatic) {
   return data
 }
 async function run(input = {}, mode = '程序调用', modules = groups) {
-  return auditGroups(groups,catalog,input,mode,name=>modules===groups?require('./'+name+'.cjs'):modules[name])
+  return auditGroups(groups, catalog, input, mode, (name) =>
+    modules === groups ? require('./' + name + '.cjs') : modules[name],
+  )
 }
-async function auditGroups(groups,catalog,input,mode,resolveWorker){
+async function auditGroups(groups, catalog, input, mode, resolveWorker) {
   const rows = [],
     errors = []
   await Promise.all(

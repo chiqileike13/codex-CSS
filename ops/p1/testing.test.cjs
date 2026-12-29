@@ -148,7 +148,10 @@ test('Changed context, duplicate slot and invalid patch never attach a stale dra
     assert.equal(plan.status, 'blocked')
     assert.equal(plan.stats.补录草稿, 0)
   }
-  const pairs = [...Array(5)].map((_, i) => ({ audience: '人群' + (i + 1), scene: '场景' + (i + 1) }))
+  const pairs = [...Array(5)].map((_, i) => ({
+    audience: '人群' + (i + 1),
+    scene: '场景' + (i + 1),
+  }))
   const [changed] = run({ sku: 'S', point: 'm', pairs: pairs.reverse(), openings: [draft] })
   assert.equal(changed.stats.已有开场, 10)
   assert.equal(changed.stats.补录草稿, 0)
