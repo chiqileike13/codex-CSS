@@ -66,6 +66,12 @@ test('本地词忽略大小写和重音，过滤已命中词',()=>{
  const r=check(4,{searchTerms:['ESCADA','área','area'].map(term=>({...base,term}))})
  assert.deepEqual(r.tables[0].rows.filter(r=>['ESCADA','área','area'].includes(r.term)).map(r=>r.term),['área'])
 })
+test('历史词覆盖数量不替代新增率',()=>{
+ const r=check(4)
+ assert.equal(r.tables[2].rows[0].hits,2)
+ assert.equal(r.tables[2].rows[0].exclusive,2)
+ assert.equal(r.stats.有效批次,0)
+})
 const q={...base,sku:'T01',offer:'01',model:'demo',sameVariant:true,qty:20,paidCNY:40,paidAt:'2025-04-01',proof:'proof-id',packKind:'outer',unitsPerCarton:10,boxCm:[1,2,3],grossKg:2,packProof:'case-id',confirmed:true}
 test('预估金额与单件包装不作凭证，人工确认同款实付与整箱才通过',()=>{
  const r=check(5)

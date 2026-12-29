@@ -82,19 +82,27 @@ function evidence(reports,x){
 // 只提供候选，不向任何平台发起关键词请求。
 const suggestions={1:['capa com suporte para tablet','capa protetora para notebook'],3:['escada telescópica','escada articulada','escada extensível'],22:['parafusadeira sem fio','chave de impacto a bateria','esmerilhadeira angular'],23:['rotomartillo inalámbrico','pistola de impacto','amoladora angular'],24:['cordless hammer drill','battery impact wrench','cordless angle grinder']}
 function search(reports,x){
- const issues=[],items=[],terms=[],batches=[],plans=new Map()
+ const issues=[],items=[],terms=[],batches=[],historical=[],plans=new Map()
  for(const {report,site,d} of reports){
  const metric=report<22?'sales28':'salesMonth'
  const bands=(d.categoryConfig?.priceBands||[]).map(b=>({...b,sales:0}))
- const ids=new Set(),known=new Set()
+ const ids=new Set(),known=new Set(),coverage=new Map()
  for(const p of d.products){
  if(ids.has(p.id))continue
  ids.add(p.id)
- for(const s of p.matchedSearchTerms||[])if(fold(s))known.add(fold(s))
+ const hits=unique((p.matchedSearchTerms||[]).map(fold).filter(Boolean))
+ for(const term of hits){
+   known.add(term)
+   const entry=coverage.get(term)||{report,site,term,hits:0,exclusive:0}
+   entry.hits++
+   if(hits.length===1)entry.exclusive++
+   coverage.set(term,entry)
+ }
  if(!valid(p.priceMin)||!valid(p[metric]))continue
  const band=bands.find(b=>p.priceMin>=b.minInclusive&&(b.maxExclusive==null||p.priceMin<b.maxExclusive))
  if(band)band.sales+=p[metric]
  }
+ historical.push(...coverage.values())
  const ranked=bands.sort((a,b)=>b.sales-a.sales)
  const lead=ranked[0]?.sales&&ranked[0].sales!==ranked[1]?.sales?ranked[0]:null
  const state={report,site,metric,knownTerms:known.size,leadBand:lead?.label??null,leadSales:lead?.sales??null,batches:0,stop:false}
@@ -140,7 +148,7 @@ function search(reports,x){
  const stops=items.filter(r=>r.stop).length
  if(!ready)issues.push('停搜阈值未确认，不作停搜判断')
  if(!batches.length)issues.push('缺连续导出批次，不以历史重叠率替代新增率')
- return row(4,issues.length||stops?'review':'ok',terms.length+' 个候选词，'+batches.length+' 个批次，'+stops+' 份报告可考虑停搜',{主力价带:items.filter(x=>x.leadBand).length,候选词:terms.length,有效批次:batches.length,停搜提示:stops},issues,items,[{name:'本地词候选',rows:terms},{name:'新增率与主力价带',rows:batches}])
+ return row(4,issues.length||stops?'review':'ok',terms.length+' 个候选词，'+batches.length+' 个批次，'+stops+' 份报告可考虑停搜',{主力价带:items.filter(x=>x.leadBand).length,历史命中词:historical.length,候选词:terms.length,有效批次:batches.length,停搜提示:stops},issues,items,[{name:'本地词候选',rows:terms.slice(0,10000)},{name:'新增率与主力价带',rows:batches.slice(-10000)},{name:'历史词覆盖',rows:historical.slice(0,10000)}])
 }
 
 function procurement(reports,x){
