@@ -10,7 +10,7 @@ function loadInput(file,automatic){
  if(automatic&&!fs.existsSync(file))return {}
  const data=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))
  if(!data||Array.isArray(data)||typeof data!=='object')throw Error('输入需为 JSON 对象')
- const allowed=['offers','policy','mappings','mediaPatch','trials','clips','shop','models']
+ const allowed=['specPatch','offers','policy','mappings','mediaPatch','trials','clips','shop','models']
  if(!automatic)allowed.push('products','marketRows','skuCatalog','media','collection','receipts','people')
  if(Object.keys(data).some(k=>!allowed.includes(k)))throw Error('补充文件含未知字段或不可自动替换的来源')
  for(const [k,v] of Object.entries(data)){
@@ -48,7 +48,7 @@ function template(rows){
  return {mappings:(rows.find(r=>r.id===15)?.items||[]).filter(r=>r.candidate).map(r=>({product:r.product,site:r.site,item:'',variant:'',sku:r.candidate})),
  offers:rows.find(r=>r.id===3)?.templates||[],
  policy:{confirmed:false,adBasis:'',sampleBasis:'',adTarget:20,sampleTargetPct:5},
- ...require('./media.cjs').template(),shop:[],models:[]}
+ ...require('./media.cjs').template(),specPatch:[],shop:[],models:[]}
 }
 function initialize(rows,dir=folder){
  fs.mkdirSync(dir,{recursive:true})

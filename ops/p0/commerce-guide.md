@@ -1,5 +1,7 @@
 # 商品核查输入
 
+补规格用顶层 `"specPatch":[{"report":3,"site":"BR","id":"001","model":"直梯","size":"3m","material":"铝合金","kit":"单件","source":"验样单 A","confirmed":true}]`。仅补空缺，必须有依据，填冲突项会提示。不会回写报告。
+
 `commerce.cjs` 的 `audit(input, {full:true})` 只读本机 TK 报告和五库。省略 `full` 时，本机规格和市场明细各取最多 12 条样例。以下键放在同一 JSON 顶层。只填要核的部分。真实数据保存到私有目录。
 
 | P0 | 填什么 | 看什么 |
