@@ -3,7 +3,6 @@ import csv
 import hashlib
 import json
 import ast
-import re
 import bisect
 import subprocess
 import tempfile
@@ -44,7 +43,10 @@ def midframe(idx,film,rows,copy):
     with zipfile.ZipFile(ROOT/'Folio-Grasp14.zip') as project:
         s=project.read('folio-grasp/scripts/grasp14/motion.py').decode('utf-8')
     def data(k):
-        return ast.literal_eval(re.search('^'+k+r'=(\[.+\])$',s,re.M)[1])
+        for stmt in ast.parse(s).body:
+            if isinstance(stmt,ast.Assign) and getattr(stmt.targets[0],'id',None)==k:
+                return ast.literal_eval(stmt.value)
+        raise ValueError('timing data unavailable')
     xs,ys=data('timings')[idx],data('keyclock')
     known=[(n,a) for n,a,_ in rows if 5<a<175 and xs[1]<=n<xs[-2]]
     if len(known)<3 or any(abs(clock_angle(xs,ys,n)-a)>.02 for n,a in known):
