@@ -1,0 +1,13 @@
+.head #switch{margin-left:10px;border-left:1px solid #d3dee1;padding-left:17px;font-size:14px;color:#007466;font-weight:550}.watch{border:1px solid #d9e6e4;border-radius:10px;background:white;padding:15px;margin:15px 0}
+.watchbar,.verdict,.silent,.phase{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.watchbar span,.verdict span{font-size:13px;color:#56716f}
+.watchbar select{max-width:65%;padding:5px 10px}
+.detail .watch button{margin:0}.watchbar button{font:bold 19px/1.3 sans-serif}
+.silent{justify-content:center;gap:32px;margin:16px auto}.masks{width:min(290px,100%)}.masks b{font-size:16px}.masks p{margin:10px 0}.masks label{display:block;margin:10px 0}.masks input{width:100%;display:block;accent-color:#067c70;padding:0;margin:7px 0}
+#screen{position:relative;border-radius:9px;overflow:hidden;background:#162633;width:fit-content;max-width:100%}
+#screen video{display:block;max-height:338px;max-width:100%;width:auto}
+#cover{position:absolute;left:0;width:100%;background:#14212d;pointer-events:none}
+.verdict{justify-content:center}.detail .verdict button[aria-pressed=true]{background:#007e70;color:#fff}
+.phase{align-items:flex-start;justify-content:center;margin:14px auto;gap:8px}.phase figure{width:min(31%,235px);margin:0}.phase img{display:block;width:100%;object-fit:contain;max-height:323px;border-radius:6px;background:#172736}.phase figcaption{text-align:center;color:#405c6b;margin-top:6px;font-size:13px}
+.quick output{padding:8px}.detail details[open] summary{margin-block:8px;font-weight:600}.detail .scroll{max-height:375px}.detail .scroll th{position:sticky;top:0;background:#eef6f4}.detail .scroll td{white-space:normal;min-width:70px;max-width:340px;overflow-wrap:anywhere}
+@media(max-width:680px){.head #switch{font-size:12px;margin-left:0;padding-left:7px}.head .back{font-size:11px}.head a:first-child{font-size:14px}.head{gap:6px}.watch{padding:8px}.watchbar,.verdict{gap:6px}.detail .watch button{padding:6px 9px}.silent{gap:12px}.phase figcaption{font-size:11px}.phase{gap:5px}.masks{font-size:12px}.head strong{font-size:13px}.detail .scroll td{max-width:none;min-width:82px}}
